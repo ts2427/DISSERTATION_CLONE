@@ -933,6 +933,26 @@ for g in GATES:
     else:
         rep.append('Exact at printed precision.')
 (AP / 'reproduction_report.md').write_text('\n'.join(rep), encoding='utf-8')
+
+# =================================================================== pre-2023-12-18 robustness
+# Chair's check (2026-12-02): primary M4 on events whose agency reporting date is before
+# 2023-12-18; full ladder (scripts/165 statements via L.ladder, seed 499). Constants only: it
+# is NOT added to the program test enumeration above, so program_tests_total is unchanged.
+PRE_CUT = '2023-12-18'
+keep = pd.to_datetime(fin['reported_date']) < PRE_CUT
+rpc = L.ladder(fin[keep].reset_index(drop=True), 'dv', L.XS4)
+assert rpc['N'] == int(keep.sum()) and not rpc['dropped_constant'], 'pre-cut sample lost events or a control'
+K.update({
+    'pre20231218_cutoff': PRE_CUT,
+    'pre20231218_N': rpc['N'], 'pre20231218_treated': rpc['n_treated'], 'pre20231218_G1': rpc['G1'],
+    'pre20231218_G': rpc['G'], 'pre20231218_G_star': rpc['G_star'], 'pre20231218_coef': rpc['coef'],
+    'pre20231218_se_cv3': rpc['se_cv3'], 'pre20231218_p_cv3': rpc['p_cv3'], 'pre20231218_p_wcr': rpc['p_wcr'],
+    'pre20231218_dropped_treated': int((~keep & (fin[TREAT] == 1)).sum()),
+    'pre20231218_dropped_control': int((~keep & (fin[TREAT] == 0)).sum()),
+})
+print(f'== pre-{PRE_CUT} M4: N {rpc["N"]} ({rpc["n_treated"]} treated, {rpc["G1"]} treated parents), G {rpc["G"]}, '
+      f'G* {rpc["G_star"]:.2f}; coef {rpc["coef"]:+.4f}, CV3 SE {rpc["se_cv3"]:.4f}, p {rpc["p_cv3"]:.4f}; '
+      f'WCR p {rpc["p_wcr"]:.4f}')
 (OUT / 'constants_parts' / '269.json').write_text(
     json.dumps(K, indent=1, default=lambda x: x.item() if hasattr(x, 'item') else str(x)), encoding='utf-8')
 print(f'Saved {len(TABLE_ORDER)} tables -> {AP}; reproduction_report.md; constants_parts/269.json '

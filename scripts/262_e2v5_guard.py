@@ -67,6 +67,11 @@ ACCEPTED_PIN = {
     'scripts/227_essay3_v4_estimation.py': '999df4d906d736eee9ede4b8cc70d592ffbe257d5e293abce5b56161cb4985f3',
     'scripts/265_e2v5_results.py': '9a50c22979119eae6f6d3640585feaa51685055d442078aeeff78b3d471b1d31',
     'docs/claude/POST_DEFENSE.md': '5deb8381bcee0f6667580e6cc07b3e3488ddc2ebf447665e192705c8957f13ae',
+    # Tim, 2026-12-02 (chair's checks): 264 appends the descriptive financial-data flag and the
+    # [-1,+1] CAR to v5_event_panel.csv (existing columns byte-identical); 269 adds the
+    # pre-2023-12-18 M4 robustness to constants_parts/269.json (appendix tables byte-identical).
+    'scripts/264_e2v5_primary.py': '2fb7d529c383ccf814a23785b058a35538d7dfe76462a49adb9578019efc075c',
+    'scripts/269_e2v5_appendix.py': 'e7d3f38245af427f31c024e84ee43c73a1248c8006a9e4c51b774470d56180cc',
 }
 # Essay 1 / Essay 3 outputs and constants (the closed essays)
 E13 = re.compile(r'(essay1|essay3|ESSAY1|ESSAY3|e1_|e3_|constants_v3|CONSTANTS_BLOCK|'

@@ -396,5 +396,17 @@
   "Cook's exclusion": 1,
   "specification-curve permutation (joint)": 3,
   "spreads": 3
- }
+ },
+ "pre20231218_cutoff": "2023-12-18",
+ "pre20231218_N": 302,
+ "pre20231218_treated": 88,
+ "pre20231218_G1": 12,
+ "pre20231218_G": 78,
+ "pre20231218_G_star": 20.699276951975857,
+ "pre20231218_coef": 0.2119338899244527,
+ "pre20231218_se_cv3": 0.19692909962941205,
+ "pre20231218_p_cv3": 0.28520098975469366,
+ "pre20231218_p_wcr": 0.2285,
+ "pre20231218_dropped_treated": 16,
+ "pre20231218_dropped_control": 15
 }

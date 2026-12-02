@@ -1,4 +1,5 @@
 {
+ "fin_info_rule": "credit[- ]?card|debit[- ]?card|payment[- ]?card|card number|cardholder|card holder|\\bbank|financial account|routing|social security|\\bssn\\b|tax id|taxpayer|financial information|financial records|payment information|cvv|security code",
  "sample_N": 333,
  "sample_treated": 104,
  "sample_G": 82,

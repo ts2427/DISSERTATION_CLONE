@@ -23,6 +23,7 @@ Writes outputs/essay2_v5/:
 """
 import importlib.util as _ilu
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -358,6 +359,42 @@ else:
 v4t = pd.DataFrame(v4rows)
 v4t.to_csv(OUT / 'v5_t08_v4_dates.csv', index=False)
 log(v4t.drop(columns=['detail'], errors='ignore').round(4).to_string(index=False))
+
+# ---------------------------------------------------------------- financial-data flag + [-1,+1] CAR
+# Chair's check (2026-12-02). DESCRIPTIVE ONLY: no regression uses these columns.
+# Flag source: the PRC field the health flag is built from (information_affected,
+# scripts/156:144). A bare "account number" is NOT matched (it flags carrier and
+# service account numbers, i.e. CPNI, not financial data). Missing text, or PRC JSON
+# whose every category is "UNKN", is coded unknown rather than non-financial.
+FIN_INFO_RE = (r'credit[- ]?card|debit[- ]?card|payment[- ]?card|card number|cardholder|card holder|'
+               r'\bbank|financial account|routing|social security|\bssn\b|tax id|taxpayer|'
+               r'financial information|financial records|payment information|cvv|security code')
+
+
+def fin_info_class(s):
+    if pd.isna(s):
+        return 'unknown'
+    s = str(s)
+    try:
+        j = json.loads(s.replace('""', '"'))
+        if all(v.get('Affected') == 'UNKN' for v in j['Categories Affected'].values()):
+            return 'unknown'
+    except (ValueError, KeyError, TypeError, AttributeError):
+        pass                                        # free text: classify by the pattern
+    return 'financial' if re.search(FIN_INFO_RE, s, re.I) else 'non-financial'
+
+
+panel['fin_info_class'] = fin['information_affected'].apply(fin_info_class).values
+panel['fin_info_flag'] = panel['fin_info_class'].map({'financial': 1, 'non-financial': 0})   # unknown -> blank
+car = []
+for _, r in fin.iterrows():
+    pos = M.anchor(r['permno'], r['rdt'])
+    w = M.abnormal(r['permno'], pos)[pos - 1:pos + 2] if pos is not None else np.array([np.nan])
+    car.append(float(w.sum()) * 100.0 if len(w) == 3 and np.isfinite(w).all() else np.nan)
+panel['car_m1_p1_pct'] = car     # sum of (r - vwretd) over trading days [-1,+1] around the anchor, percent
+log('\n## Financial-data flag (descriptive): ' + str(panel['fin_info_class'].value_counts().to_dict())
+    + f'; [-1,+1] CAR present for {int(panel["car_m1_p1_pct"].notna().sum())} of {len(panel)}')
+C['fin_info_rule'] = FIN_INFO_RE
 
 pd.DataFrame(cov_rows).to_csv(OUT / 'v5_t01_coverage.csv', index=False)
 panel.to_csv(OUT / 'v5_event_panel.csv', index=False)

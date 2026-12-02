@@ -394,6 +394,7 @@ NOTE_TEXT = {
     16: "Each row of Panel A re-estimates the primary model M4 within one quartile of log total assets (333 events in all), with CV3 standard errors clustered by parent filer entity; G is the number of parent filer entities in the cell, and p-values use the t distribution with that cell's G − 1 degrees of freedom. Registrant events concentrate at the top: Q4 holds 59 of 104, and Q1 rests on 2 registrant events at 1 parent filer entity, so its estimate compares one firm with the rest of the cell; Q1 omits the health-breach flag, which does not vary there. The four cells form one family, and the BH-adjusted p applies the Benjamini–Hochberg adjustment within it; the smallest BH-adjusted CV3 p is .535. Panel B asks whether any cell shows the effect to be negligible. A cell does so only if its 90 percent confidence interval lies inside ±0.191, the smallest effect size of interest (SESOI) from Table 11; no cell's interval does. MDE80, the minimum detectable effect at 80 percent power, runs from 0.821 to 2.632, or 4.30 to 13.80 times SESOI. Panel C shows p-values from procedures that understate clustering, to document over-rejection when few treated parents sit in a cell: HC1 and HC3 give p below .05 in 3 of the four cells, and CV3 in none. Q1 is the smallest quartile.",
     17: 'Each specification re-estimates the registrant coefficient of the primary model M4 (N = 333, G = 82) under one combination of five decisions: the pre-window, the post-window, the return benchmark, simple or log returns, and whether the outcome is winsorized at the 1st and 99th percentiles, for 3 × 4 × 3 × 2 × 2 = 144 specifications. Panel A summarizes the estimates for each option, pooling the specifications that use it, and counts those with p below .05 under CV3, the cluster jackknife standard error by parent filer entity, and under CV1, the cluster-robust standard error with the usual small-sample correction. All 144 estimates are positive, none is significant under either procedure, and the median estimate is 0.194. Panel B tests the whole curve by permutation (Simonsohn et al., 2020): in each of 1,000 draws, registration is reassigned at random to 12 of the 82 parent filer entities, and all 144 specifications are re-estimated. Each permutation p is the share of draws at least as extreme as the observed curve, for the median estimate, the count of estimates sharing the dominant sign, and the count significant in that direction under CV1; none is below .05. A curve of a single sign is common under the null here because every specification uses the same events, so the estimates move together: .283 of the null draws produce one.',
     18: "Each row re-estimates the registrant coefficient of the primary model M4 (N = 333, G = 82) with one change, with CV3 standard errors by parent filer entity. Panel A drops one parent filer entity at a time (82 re-estimates) and reports the smallest and largest estimates: dropping Sprint Corp (9 events) lowers the estimate to 0.029, removing 78.9 percent of it, and dropping Intuit Inc. (76 events) raises it to 0.213. Panel B drops the 18 events whose Cook's distance, a measure of how much all fitted values move when one observation is deleted, exceeds 4/N, and separately the 6 events reported before the rule took effect on December 8, 2007, none of them registrant events. Panel C adds fixed effects for reporting year, two-digit Standard Industrial Classification (SIC) industry, or both. A mixed stratum is a year, industry, or year-by-industry cell holding both registrant and other events; with fixed effects the coefficient is identified only within mixed strata, so events in single-group strata carry no weight (Aronow & Samii, 2016). Effective events counts the events in mixed strata, with registrant events in parentheses: year fixed effects leave 281, and both sets leave 109 events in 12 mixed cells. Industries with a single event drop as singletons (7 events). Panel D uses the revised reporting dates the source later published for 12 events and then corrects Sprint's breach date, which adds 1 event. No row gives a p-value below .05.",
+    'A1': 'Each row describes one cell of information type by registration in the analytical sample (N = 333). The table is descriptive: no regression is estimated, no test is reported, and no inference is drawn from it. Information type comes from the Privacy Rights Clearinghouse field that records the information affected, the field the health-breach flag of Table 2 uses. An event is financial when that field mentions a credit, debit, or payment card, a card number or cardholder, a bank, a financial account, a routing number, a Social Security number or SSN, a tax ID or taxpayer number, financial information or financial records, payment information, a CVV, or a security code. A bare account number does not count, because carrier records use it for service accounts rather than financial ones. An event is unknown when the field is missing or marks every category as unknown (65 events); the remaining events are non-financial. CAR is the market-adjusted return, the daily stock return minus the CRSP value-weighted market return, summed over trading days [−1, +1] around the agency reporting date, in percent. Change in volatility is the dependent variable of Table 2, in percentage points. Both outcomes are available for every event. Parent filer entities are counted within each cell, so a parent with events in several cells counts in each; the smallest cell holds 7. CRSP = Center for Research in Security Prices.',
     19: 'Each row is one family of tests in the analysis program, which holds 45 tests. A family is a set of tests addressing one question. Within each family of more than one test, p-values are adjusted by the Benjamini–Hochberg (BH) false-discovery-rate procedure; single checks and joint tests use their own reference distributions. The last column counts tests with p below .05, using the CV3 cluster jackknife standard error where the test has one. Five tests give p below .05. Three are in the announcement-window family, and two of them are calibration checks expected to reject on earnings dates (the earnings elevation and the breach-minus-earnings contrast). The other two are composition checks, which compare the size and pre-breach volatility of events that industry codes treat but Form 499 does not with registrant events the codes also treat (p = .003 and p < .001); neither tests registration. One test of registration rejects: the registrant coefficient on announcement elevation (p = .027, BH-adjusted p = .036). If every null hypothesis were true, about 45 × .05 = 2.25 tests would give p below .05 by chance.',
 }
 
@@ -2200,6 +2201,69 @@ def filer_names():
     return out
 
 
+# ------------------------------------------------------------------ Appendix Table A1 (descriptive)
+# Chair's check, 2026-12-02. Outside the 19-table layout and the sets: written by
+# --appendix-financial only, so sets 1-9 and Essay2_Tables_All.docx are untouched.
+# The cells are group counts, means and medians of committed v5_event_panel.csv columns
+# (scripts/264); nothing is estimated.
+FIN_RULE_EXPECTED = (r'credit[- ]?card|debit[- ]?card|payment[- ]?card|card number|cardholder|card holder|'
+                     r'\bbank|financial account|routing|social security|\bssn\b|tax id|taxpayer|'
+                     r'financial information|financial records|payment information|cvv|security code')
+FIN_CLASSES = [('financial', 'Financial'), ('non-financial', 'Non-financial'), ('unknown', 'Unknown')]
+FIN_MD = OUT_DIR / 'appendix_financial.md'
+FIN_CELLS = OUT_DIR / 'appendix_financial_cells.csv'
+FIN_DOCX = OUT_DIR / 'Essay2_Appendix_Financial.docx'
+
+
+def table_a1():
+    # the note words the rule; stop if scripts/264's rule is not the one worded
+    claim(V('fin_info_rule') == FIN_RULE_EXPECTED, 'scripts/264 financial-data rule is the rule the note states')
+    p = pd.read_csv(PANEL_CSV, low_memory=False)
+    need = ['final_cik', 'fcc_form499', 'fin_info_class', 'car_m1_p1_pct', 'prim_dv']
+    if any(c not in p for c in need):
+        sys.exit(f'{PANEL_CSV.relative_to(ROOT)} lacks {[c for c in need if c not in p]} (rerun scripts/264)')
+    claim(len(p) == int(V('primary_N')), 'panel holds the analytical sample')
+    claim(set(p.fin_info_class) == {c for c, _ in FIN_CLASSES}, 'three information classes')
+    claim(p.car_m1_p1_pct.notna().all() and p.prim_dv.notna().all(), 'both outcomes present for every event')
+    cells, rows = [], []
+    for cls, lab in FIN_CLASSES:
+        for t, glab in [(1, GROUP_TREATED), (0, GROUP_CONTROL)]:
+            g = p[(p.fin_info_class == cls) & (p.fcc_form499 == t)]
+            c = dict(info_class=cls, registrant=t, events=len(g), parents=g.final_cik.nunique(),
+                     car_mean=g.car_m1_p1_pct.mean(), car_median=g.car_m1_p1_pct.median(),
+                     dvol_mean=g.prim_dv.mean(), dvol_median=g.prim_dv.median())
+            cells.append(c)
+            rows.append([f'{lab}, {glab.lower() if t == 0 else glab}', fmt_int(c['events']), fmt_int(c['parents']),
+                         fmt_num(c['car_mean'], 3), fmt_num(c['car_median'], 3),
+                         fmt_num(c['dvol_mean'], 3), fmt_num(c['dvol_median'], 3)])
+    cdf = pd.DataFrame(cells)
+    claim(int(cdf.events.sum()) == len(p), 'cells partition the sample')
+    hdr = ['Information type, group', 'Events', 'Parent filer entities', 'CAR [−1, +1], M', 'CAR [−1, +1], Mdn',
+           'Change in volatility, M', 'Change in volatility, Mdn']
+    nb = Notes('A1')
+    nb.c('primary_N', 'i')
+    nb.i(int((p.fin_info_class == 'unknown').sum()), 'v5_event_panel.csv, fin_info_class == unknown')
+    nb.d('[−1, +1]', 'scripts/264 car_m1_p1_pct (anchor day -1 .. +1)')
+    nb.i(int(cdf.parents.min()), 'cells, min parents')
+    note = nb.final()
+    return render_table('A1', 'Event Outcomes by Type of Information Exposed and Registration (Descriptive)',
+                        [('', hdr, rows)], note), cdf
+
+
+def write_appendix_financial():
+    block, cdf = table_a1()
+    with open(FIN_MD, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(block['md'])
+    cdf.to_csv(FIN_CELLS, index=False, lineterminator='\n', encoding='utf-8')
+    CHECK_DIR.mkdir(parents=True, exist_ok=True)
+    with open(CHECK_DIR / 'note_numbers_appendix_financial.json', 'w', encoding='utf-8', newline='\n') as f:
+        json.dump({'A1': dict(note=block['note'], numbers=NOTE_REG['A1'])}, f, indent=1, ensure_ascii=False,
+                  sort_keys=True)
+    print(f'wrote {FIN_MD.relative_to(ROOT)} and {FIN_CELLS.relative_to(ROOT)} '
+          f'({block["md"].count(NO_SOURCE)} [NO SOURCE] cells)')
+    write_docx(FIN_DOCX, [block])
+
+
 # ------------------------------------------------------------------ Word output
 LAST_SET = 9
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
@@ -2464,6 +2528,8 @@ def main():
                    help=f'write {FILER_CSV.name} (reads committed Data/wrds_v4 and Data/edgar)')
     g.add_argument('--constants', action='store_true',
                    help='write constants_parts/274.json (then merge with scripts/270)')
+    g.add_argument('--appendix-financial', action='store_true',
+                   help=f'write descriptive Table A1 ({FIN_MD.name}, {FIN_CELLS.name}, {FIN_DOCX.name})')
     ap.add_argument('--docx', action='store_true',
                     help='with --set N: also write Essay2_Tables_Set_N.docx (and, for the last set, '
                          'Essay2_Tables_All.docx)')
@@ -2477,6 +2543,8 @@ def main():
         emit_parent_filer_names()
     elif a.constants:
         emit_constants()
+    elif a.appendix_financial:
+        write_appendix_financial()
     elif a.layout:
         print_layout()
     else:
