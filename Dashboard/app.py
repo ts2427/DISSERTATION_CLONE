@@ -44,4 +44,5 @@ with st.sidebar:
 st.navigation(PAGES).run()
 
 with st.sidebar:
-    st.caption('Results as of tag `defense-final`. Every number is read from a committed output.')
+    st.caption('Results as of `main` (Essay 2: v5 chain; defense-era values at tag `defense-final`). '
+               'Every number is read from a committed output.')

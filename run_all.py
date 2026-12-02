@@ -1,30 +1,22 @@
 """
-RUN_ALL_ANALYSIS.py - Complete Dissertation Analytics Pipeline
-================================================================
+run_all.py - the dissertation pipeline, end to end
+==================================================
 
-Executes the entire dissertation workflow with comprehensive logging:
-1. Summary Statistics (Table 1)
-2. Essay 2: Main Regression Analysis (Tables 2-5, Firm-Clustered SEs + TOST + VIF)
-3. FCC Causal Identification (TABLE B8: Post-2007 Interaction Test)
-4. Standard Errors Robustness (TABLE B9: Clustered vs HC3 Comparison)
-5. Essay 3: Main Regression Analysis (Tables 2-3)
-6. ML Model Training & Validation (Optional)
-7. Recommendation Scripts (Scripts 91-95: Mediation, Heterogeneity, Window Sensitivity, Falsification, Low R²)
-8. Robustness Checks (9 checks including alternative windows, timing, samples, SEs, fixed effects)
+Runs every live step in order, each in its own process, with all output captured to
+outputs/logs/analysis_log_<timestamp>.txt. Step 0 stops the run before anything executes if a
+required input is missing or is still a Git LFS placeholder (verify_data), or if a committed
+script is neither staged nor explained in NOT_STAGED (verify_script_inventory). After the last
+step, verify_outputs requires every critical output to have been WRITTEN by this run, not merely
+to exist. A step whose licensed input is absent is reported as SKIPPED (declared), not failed.
 
-All output is captured to timestamped log file.
-
-Key Enhancements (Phase 3):
-- Firm-clustered standard errors as main specification
-- TOST equivalence test for H1 null hypothesis validation
-- VIF multicollinearity diagnostics
-- Post-2007 interaction test for FCC causal identification
-- Comprehensive robustness comparisons
+Live chains: the v3 rebuild (150-160, 247) and Essay 1; Essay 3 v4 (212-246, 240, 217, 210);
+the Essay 2 v3 chain (163-182: sample and gate targets); the defense supplement (249-258);
+Essay 2 v5 (264-274) and the defense audit (273, 275-278).
 
 Author: Timothy D. Spivey
 Dissertation: Data Breach Disclosure Timing and Market Reactions
 University of South Alabama
-Date: February 2026
+Date: February 2026 (last revised 2026-12-02)
 
 DATA PIPELINE ROOT
 ==================
@@ -78,8 +70,12 @@ What the dissertation's current results are, and where they come from:
   Essay 1 (market reaction)      canonical v3 chain, scripts 150-158
                                  -> outputs/rebuild/constants_v3.json (assertion baseline)
                                  -> outputs/rebuild/appendix_v3/ (16 tables; Word build scripts/160)
-  Essay 2 (information asymmetry) canonical chain, scripts 163-182
-                                 -> outputs/tables/essay2_v2/ and the outputs/ESSAY2_*.md reports
+  Essay 2 (information asymmetry) v5 chain, scripts 263-274 (CURRENT, 2026-11-07 committee rerun)
+                                 -> outputs/essay2_v5/constants_essay2.json (constants of record, 270)
+                                 -> outputs/essay2_v5/appendix/ (269) and inline/ (274, Tables 1-19 + A1)
+                                    on the frozen 333-event sample built by scripts 163-182
+                                    (outputs/tables/essay2_v2/t1_final_sample.csv); the v2 estimates
+                                    in outputs/tables/essay2_v2/ are the earlier specification.
   Essay 3 (governance response)  v4 chain, scripts 212-246 (AUTHORITATIVE, 2026-09-29)
                                  -> outputs/essay3_v4/ and outputs/essay3_appendix/
                                  -> its own baseline, outputs/essay3_v4/constants_essay3_v4.json.
@@ -103,7 +99,9 @@ WHAT THIS PIPELINE DOES NOT REGENERATE (know this before trusting a clean run):
      renders them into ESSAY2_APPENDIX.docx (itself gitignored). They are committed artifacts only.
   3. Data/wrds/crsp_quotes_topup.csv is CRSP-licensed and gitignored, so scripts/167 (microstructure
      channel) and scripts/170 (intent-scope restriction and equivalence bounds) cannot be reproduced
-     from a clean clone without a WRDS login. 167 is not staged; 170 is staged and FAILS loudly.
+     from a clean clone without a WRDS login. 167 is not staged; 170 is staged as a DECLARED SKIP
+     (reported SKIPPED, not failed). scripts/268 (Essay 2 v5 spreads) is the second declared skip:
+     it also needs the DISH quotes pulled by scripts/267 (Data/wrds_e2v5/, gitignored).
   4. scripts/173 and scripts/179 are one-time licensed WRDS pulls. Their outputs ARE committed
      (Data/wrds/q6_*.csv, Data/wrds/crsp_daily_topup_dish.csv), so do NOT re-run them.
   5. The Essay 3 validation and audit scripts (196, 197, 198, 200, 201) draw blind samples once and
@@ -111,17 +109,15 @@ WHAT THIS PIPELINE DOES NOT REGENERATE (know this before trusting a clean run):
   6. Retired chains are kept for provenance, not for citation: see outputs/RETIREMENT_LEDGER.md and
      outputs/STALE_RESULTS_MANIFEST.txt. Files marked TOMBSTONE must not be cited.
 
-CANONICAL RESULTS (AUDIT CLOSED 7/28/2026)
-==========================================
-See ESSAY_RESULTS_SUMMARY_CORRECTED.md for the authoritative figures.
-Summary: Essay 1 H1-H3 bounded nulls (TOST .045/.013/<.001 at +-2.10pp),
-H4 inconclusive; Essay 2 H5 bounded null (main +0.12pp p=.914, TOST .044),
-quartile pattern = noise. Essay 3: the 7/28-chain H6 figures are RETIRED
-(2026-09-11), and the Query 2 chain that replaced them is retired in turn
-(2026-09-29); current Essay 3 results are the v4 chain
-(outputs/essay3_v4/constants_essay3_v4.json, outputs/essay3_appendix/).
-First stage 16.71pp: RETIRED (no computed source; outputs/ESSAY3_QUERY1_REPORT.md C1).
-Superseded values are listed in outputs/STALE_RESULTS_MANIFEST.txt.
+CURRENT RESULTS
+===============
+Results are not restated here, so this docstring cannot go stale. They live in:
+  Essay 1  outputs/rebuild/constants_v3.json and outputs/rebuild/appendix_v3/
+  Essay 2  outputs/essay2_v5/constants_essay2.json, outputs/essay2_v5/appendix/ and inline/
+  Essay 3  outputs/essay3_v4/constants_essay3_v4.json and outputs/essay3_appendix/
+  Defense  outputs/defense_supplement/constants_defense_supplement.json, outputs/defense_audit/
+Superseded values, including the 7/28/2026 audit-era figures this block used to quote, are listed
+in outputs/STALE_RESULTS_MANIFEST.txt and outputs/RETIREMENT_LEDGER.md.
 """
 
 import sys
@@ -272,6 +268,97 @@ DECLARED_SKIPS = {
         'docs/claude/REPRODUCE_ESSAY2.md',
         'daily quotes for CPQS/EDGE/OCAM (Data/wrds/crsp_quotes_topup.csv + scripts/267 DISH pull); WRDS licence required'),
 }
+
+
+# Every committed script under scripts/ that is NOT a live step, with the reason it is not run.
+# Added 2026-12-02 so the inventory is closed: verify_script_inventory() (step 0) lists every
+# committed scripts/*.py and stops the run if one is neither a live step, nor a commented-out
+# (retired) step of this file, nor named here. A new script therefore has to be staged or
+# explained before the pipeline will run.
+_LEGACY_T24 = ('pre-rebuild document/analysis script kept in scripts/ only because scripts/164 (A4) '
+               'scans scripts/*.py and lists it in the cited table t24_a4_deadline_scan.csv; moving it '
+               'would change that table (outputs/REPO_CLEANUP_REPORT.md). Reads nothing current.')
+NOT_STAGED = {
+    # -- licensed or network pulls: outputs are committed and are inputs to live steps ------------
+    'scripts/173_q6_wrds_pull.py': 'licensed WRDS pull (interactive login) -> Data/wrds/q6_*.csv, committed; do NOT re-run',
+    'scripts/211_wrds_pull_v4.py': 'licensed WRDS pull, v4 CUSIP route (interactive login); outputs committed under Data/wrds_v4/',
+    'scripts/213_stage3_verify.py': 'v4 Stage 3 EDGAR verification of the linker worklist (network); verdicts committed and read by 214',
+    'scripts/231_fetch_outcome_data_v4.py': 'v4 SEC fetch for outcome data (network, declared User-Agent); fetched filings committed',
+    'scripts/267_e2v5_quotes_pull.py': 'licensed WRDS pull of DISH quotes for scripts/268 (Data/wrds_e2v5/, gitignored); 268 is a declared skip without it',
+    # -- shared modules: imported by live steps, never run on their own ---------------------------
+    'scripts/218_v4_common.py': 'shared constants module imported by the v4 scripts',
+    'scripts/236_essay3_v4_loader.py': 'shared loader imported by scripts 220-229 and 232',
+    'scripts/254_crsp_daily.py': 'shared de-duplicated CRSP daily loader imported by the market-model steps',
+    'scripts/263_e2v5_lib.py': 'shared Essay 2 v5 library imported by scripts 264-272',
+    # -- one-time blind draws, validation and audit scoring (draw once; outputs committed) ----------
+    'scripts/189_essay3_q2_validation_sheet.py': 'Essay 3 round-1 blind validation sheet; one-time draw, outputs committed under outputs/essay3_q2/',
+    'scripts/196_essay3_q2_validation_sheet_r2.py': 'Essay 3 round-2 blind validation sheet; one-time draw (docstring item 5)',
+    'scripts/197_essay3_q2_validation_r2_flag_changes.py': 'Essay 3 round-2 scoring and v1->v2 flag changes; scores the one-time draw (docstring item 5)',
+    'scripts/200_essay3_q2_recall_audit_sheet.py': 'Essay 3 differential-recall audit sheet; one-time stratified draw (docstring item 5)',
+    'scripts/201_essay3_q2_recall_audit_scoring.py': 'Essay 3 recall-audit scoring of the one-time draw (docstring item 5)',
+    'scripts/221_essay3_v4_validation_sheet_r2.py': 'v4 copy of 196: one-time blind draw, outputs committed under outputs/essay3_v4/',
+    'scripts/222_essay3_v4_validation_r2_flag_changes.py': 'v4 copy of 197: scores the one-time draw',
+    'scripts/223_essay3_v4_differential_recall.py': 'v4 differential-recall listing over the one-time validation rounds',
+    'scripts/225_essay3_v4_recall_audit_sheet.py': 'v4 copy of 200: one-time stratified draw',
+    'scripts/226_essay3_v4_recall_audit_scoring.py': 'v4 copy of 201: scores the one-time draw',
+    # -- superseded development steps of the retired Essay 3 Query 2 chain --------------------------
+    'scripts/186_essay3_q2_chain_reconciliation.py': 'Query 2 Part A reconciliation (re-ran 158 in a sandbox); one-time diagnostic, superseded by the rebaseline (tag v3-rebaseline-final)',
+    'scripts/188_essay3_q2_classifier.py': 'classifier v1, superseded by v2 (scripts/195, staged); kept as the round-1 record',
+    'scripts/192_essay3_q2_ceo_exhibits.py': 'one-time EX-99 fetch for CEO-departure filings (network); outputs committed',
+    'scripts/193_essay3_q2_pending_rebaseline.py': 'print-only pending-rebaseline ledger; obsolete since the rebaseline was completed',
+    # -- tools and one-off reconciliations that are not pipeline steps --------------------------------
+    'scripts/260_essay1_chair_tables.py': ('Essay 1 chair-feedback table relabelling (labels and notes only). Re-run 2026-12-02: '
+                                           'byte-identical except its "Generated ... from commit <hash>" line, so it is not staged '
+                                           'to keep the frozen Essay 1 files unchanged by a run'),
+    'scripts/261_essay1_vintage_diff.py': 'one-off vintage diff for the Essay 1 Word draft; re-run 2026-12-02, byte-identical',
+    'scripts/262_e2v5_guard.py': 'session guard over a local hash snapshot (working tree only; documented not to pass in a clone)',
+    # -- legacy files kept in scripts/ for the t24 scan ----------------------------------------------
+    'scripts/99_cvss_complexity_heterogeneity_BROKEN_June22.py': _LEGACY_T24,
+    'scripts/99_cvss_complexity_heterogeneity_essay2.py': _LEGACY_T24,
+    'scripts/create_regression_formulas_document.py': _LEGACY_T24,
+    'scripts/create_regression_tables_word.py': _LEGACY_T24,
+    'scripts/h1_comprehensive_power_analysis.py': _LEGACY_T24,
+    'scripts/update_existing_proposal.py': _LEGACY_T24,
+    'scripts/update_proposal_documents.py': _LEGACY_T24,
+}
+
+
+def _committed_scripts():
+    """scripts/*.py under version control (git ls-files), or on disk when git is unavailable."""
+    try:
+        out = subprocess.run(['git', 'ls-files', 'scripts'], capture_output=True, text=True, check=True).stdout
+        files = [f for f in out.split('\n') if f.endswith('.py') and f.count('/') == 1]
+        if files:
+            return sorted(files)
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return sorted(p.as_posix() for p in Path('scripts').glob('*.py'))
+
+
+def verify_script_inventory(log_file):
+    """Every committed script is a live step, a retired (commented) step, or in NOT_STAGED."""
+    import re
+    live, retired = set(), set()
+    for line in Path(__file__).read_text(encoding='utf-8', errors='replace').split('\n'):
+        m = re.match(r"^\s*\(\s*'(scripts/[^']+\.py)'\s*,", line)
+        if m:
+            live.add(m.group(1))
+        m = re.match(r"^\s*#\s*\(\s*'(scripts/[^']+\.py)'", line)
+        if m:
+            retired.add(m.group(1))
+    committed = _committed_scripts()
+    both = sorted(live & set(NOT_STAGED))
+    unknown = [f for f in committed if f not in live and f not in retired and f not in NOT_STAGED]
+    stale = sorted(f for f in NOT_STAGED if f not in committed)
+    msg = (f"Script inventory: {len(committed)} committed scripts/*.py = "
+           f"{len(set(committed) & live)} live + {len(set(committed) & (retired - live))} retired (commented) + "
+           f"{len(set(committed) & set(NOT_STAGED))} not staged (NOT_STAGED, with reasons)")
+    print_to_both(msg, log_file)
+    for label, items in (('live AND in NOT_STAGED', both), ('committed but not accounted for', unknown),
+                         ('in NOT_STAGED but not committed', stale)):
+        for f in items:
+            print_to_both(f"  [!] {label}: {f}", log_file)
+    return not (both or unknown or stale)
 
 
 def _declared_skip(script_path):
@@ -491,6 +578,19 @@ def verify_outputs(log_file, run_start=None):
         Path('outputs/essay2_v5/appendix/ESSAY2_V5_APPENDIX.md'),
         Path('outputs/essay2_v5/constants_essay2.json'),
         Path('outputs/defense_audit/defense_facts.csv'),                # scripts/273
+        # Added 2026-12-02: inline tables (scripts/274), Essay 3 methods facts (240), defense audit 275-278
+        Path('outputs/essay2_v5/parent_filer_names.csv'),
+        Path('outputs/essay2_v5/missed_registrants_by_firm.csv'),
+        Path('outputs/essay2_v5/constants_parts/274.json'),
+    ] + [Path('outputs/essay2_v5/inline/set_%d.md' % i) for i in range(1, 10)] + [
+        Path('outputs/essay2_v5/inline/Essay2_Tables_All.docx'),
+        Path('outputs/essay2_v5/inline/appendix_financial.md'),
+        Path('outputs/essay2_v5/inline/appendix_financial_cells.csv'),
+        Path('outputs/essay3_v4/methods/METHODS_FACTS.md'),
+        Path('outputs/defense_audit/graphics/g8_ri_histograms.csv'),
+        Path('outputs/defense_audit/final/item1_e1_lotpo.csv'),
+        Path('outputs/defense_audit/final/item2_descriptives.csv'),
+        Path('outputs/defense_audit/final/item3_sample_period.csv'),
     ]
 
     # ---- 2. PRESENCE ONLY --------------------------------------------------------
@@ -729,6 +829,8 @@ Log file: {log_path}
                     ('scripts/244_essay3_q4_tables.py', 'The eleven table CSVs (24 assertions: ledger closure, subgroup sums, 27 sensitivity rows, 26 T-Mobile events)'),
                     ('scripts/246_essay3_descriptive_counts.py', 'Descriptive counts the appendix cites (ASSERTS all 14 against the Results figures)'),
                     ('scripts/245_essay3_appendix.py', 'Renders the appendix, .md and .docx (36 assertions incl. label, title, note-text and case integrity)'),
+                    ('scripts/240_methods_toolkit_v4.py', 'v4 methods facts: every Essay 3 Methods number with its source file and field -> outputs/essay3_v4/methods/METHODS_FACTS.md', ['facts']),
+                    ('scripts/240_methods_toolkit_v4.py', 'v4 methods checks: the ledger closes step to step, treated + control = N, subgroup tables sum (nonzero exit on any FAIL)', ['check']),
                     ('scripts/217_v4_offline_tests.py', 'v4 offline test suite; must be all-pass'),
                     ('scripts/210_verify_v3_frozen.py', 'v3 freeze gate; must be PASS. Run it AFTER staging, or it cannot see newly added files'),
                     # NOT STAGED, and deliberately so:
@@ -742,7 +844,7 @@ Log file: {log_path}
                 ]
             },
             {
-                'category': 'ESSAY 2 — CANONICAL CHAIN (volatility / information asymmetry; CURRENT, scripts 163-182)',
+                'category': 'ESSAY 2 — v3 CHAIN (scripts 163-182): the frozen 333-event sample (t1) and the t26/t28 gate targets the v5 chain reads; its estimates are the earlier specification, SUPERSEDED by Essay 2 v5 below',
                 'scripts': [
                     ('scripts/163_essay2_rerun_form499.py', 'Essay 2 ground truth on CANONICAL_V3: DV (e2_vol_change), sample ledger, nested models, diagnostics -> outputs/tables/essay2_v2/'),
                     ('scripts/164_essay2_rule_delay_classification.py', 'Rule text (47 CFR 64.2011), disclosure-delay tests, classification audits, census'),
@@ -789,20 +891,42 @@ Log file: {log_path}
                 ]
             },
             {
-                'category': 'ESSAY 2 v5 — COMMITTEE RERUN (2026-11-07; CURRENT Essay 2; scripts 263-272 on the frozen 333-event sample)',
+                'category': 'ESSAY 2 v5 — COMMITTEE RERUN (2026-11-07; CURRENT Essay 2 of record; scripts 263-274 on the frozen 333-event sample) + DEFENSE AUDIT (273, 275-278)',
                 'scripts': [
                     # scripts/263 is the shared library (imported, not run). scripts/262 is a session
                     # guard over a local hash snapshot and is not a pipeline step. NOT STAGED - licensed
                     # WRDS pull whose output is gitignored: scripts/267_e2v5_quotes_pull.py.
+                    # Every committed script that is not a live step is accounted for in NOT_STAGED
+                    # (top of this file); verify_script_inventory() stops the run if one is not.
                     ('scripts/264_e2v5_primary.py', 'Essay 2 v5 primary: market-adjusted volatility change [-60,-11]/[+1,+20], 80% coverage, nested M1-M4, eight-rung ladder (165 lifted by ast, gated on t26/t28), design resolution, dynamic path, benchmarks, contamination, alternatives, v4 dates'),
                     ('scripts/265_e2v5_results.py', 'Essay 2 v5 results: announcement test and BH family, placebo dates, earnings benchmark, size quartiles, fixed effects, influence'),
                     ('scripts/266_e2v5_spec_curve.py', 'Essay 2 v5 specification curve (144 specs) + parent-level permutation test (1,000 draws)'),
                     ('scripts/268_e2v5_spreads.py', 'Essay 2 v5 spreads (CPQS, EDGE, OCAM; BH family of 3) — REQUIRES licensed quotes (declared skip in a clean clone)'),
                     ('scripts/271_e2v5_delay.py', 'Essay 2 v5 delay tests with the v5 pre-window control (old control as gated bridge; follows 249)'),
                     ('scripts/272_e2v5_supplement.py', 'Essay 2 v5 supplementary constants: anchor check, HC3 MDE, CAR-bound TOST, SIC clustering, descriptives, announcement sensitivities and leave-one-treated-parent-out, quartile ladder'),
-                    ('scripts/269_e2v5_appendix.py', 'Essay 2 v5 appendix generator (Tables 1-33 in citation order; classification tables recomputed and gated against the tombstoned CSVs)'),
+                    ('scripts/269_e2v5_appendix.py', 'Essay 2 v5 appendix generator (Tables 1-33 in citation order; classification tables recomputed and gated against the tombstoned CSVs; pre-2023-12-18 M4 robustness constants)'),
+                    # scripts/274 renders the essay's 19 inline tables. Its three emitters write committed
+                    # inputs the renderer reads (filer names, missed registrants) and constants_parts/274.json,
+                    # which 270 merges, so they precede 270; the sets read constants_essay2.json and follow it.
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables: treated-parent filer names (Compustat conml, gated against the SEC ticker file) -> parent_filer_names.csv', ['--parent-names']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables: registrants the industry codes miss -> missed_registrants_by_firm.csv', ['--missed-registrants']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables: prose counts with no other committed source -> constants_parts/274.json (merged by 270)', ['--constants']),
                     ('scripts/270_e2v5_constants.py', 'Essay 2 v5 constants of record -> outputs/essay2_v5/constants_essay2.json'),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 1 (Tables 1-2), .md + .docx; every note number checked against its source', ['--set', '1', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 2 (Tables 3-5)', ['--set', '2', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 3 (Tables 6-8)', ['--set', '3', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 4 (Tables 9-11)', ['--set', '4', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 5 (Table 12)', ['--set', '5', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 6 (Table 13)', ['--set', '6', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 7 (Tables 14-15)', ['--set', '7', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 8 (Table 16)', ['--set', '8', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 inline tables, set 9 (Tables 17-19) + Essay2_Tables_All.docx', ['--set', '9', '--docx']),
+                    ('scripts/274_e2v5_inline_tables.py', 'Essay 2 v5 descriptive Table A1: financial-data flag x registration (no inference)', ['--appendix-financial']),
                     ('scripts/273_defaud_facts.py', 'Defense audit descriptive facts (counts and arithmetic on the frozen samples; asserts every sample first)'),
+                    ('scripts/275_defaud_graphics_ri.py', 'Defense audit G8: Essay 3 randomization-inference draw histograms (re-runs scripts/250 draw loop, seed 250; asserts the committed headline values; follows 250)'),
+                    ('scripts/276_defaud_e1_lotpo.py', 'Defense audit item 1: Essay 1 leave-one-treated-parent-out on the baseline specification (supplementary only)'),
+                    ('scripts/277_defaud_descriptives.py', 'Defense audit item 2: firm size and total assets by treatment group, all three essay samples (asserts each sample)'),
+                    ('scripts/278_defaud_sample_period.py', 'Defense audit item 3: sample period by essay and treatment group (asserts each sample)'),
                 ]
             },
             {
@@ -1027,6 +1151,11 @@ Log file: {log_path}
         # Step 0: Verify data
         if not verify_data(log_file):
             msg = "\n[FATAL] Cannot proceed without data file\n"
+            print_to_both(msg, log_file)
+            return False
+        if not verify_script_inventory(log_file):
+            msg = ("\n[FATAL] A committed script is neither staged nor explained. Stage it, or add it to "
+                   "NOT_STAGED in run_all.py with the reason it is not run.\n")
             print_to_both(msg, log_file)
             return False
 

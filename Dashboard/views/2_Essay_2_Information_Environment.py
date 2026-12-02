@@ -1,6 +1,11 @@
 """
 Essay 2 - the information environment around breach notifications.
 
+Canonical source: the Essay 2 v5 chain (scripts/263-274), outputs/essay2_v5/. The v2 tables
+under outputs/tables/essay2_v2/ are the earlier raw-return specification; they appear only as rows
+labelled 'earlier specification (superseded)', plus the frozen sample file t1_final_sample.csv that
+the v5 chain itself asserts on load.
+
 Every number on this page is read at run time from committed pipeline outputs (Dashboard/data.py
 loaders). Text describes results qualitatively and interpolates the loaded values; nothing is typed in.
 No event-level returns are listed: the final-sample file is used only for aggregate counts and the
@@ -16,19 +21,18 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ui  # noqa: E402
-from data import (e2_ledger_md, e2_table, guard, read_csv, read_json, read_text,  # noqa: E402
-                  source, supp_table)
+from data import (e2_ledger_md, e2_table, e2v5_appendix, e2v5_constants, e2v5_table,  # noqa: E402
+                  guard, read_csv, read_json, read_text, source)
 from ui import COLORS, CONTROL, TREATED, fmt_ci, fmt_int, fmt_num, fmt_p  # noqa: E402
 
 E2 = 'outputs/tables/essay2_v2'
 T1 = f'{E2}/t1_final_sample.csv'
-LADDER = 'outputs/defense_supplement/e2_delay_ladder.csv'
-Q7 = 'outputs/ESSAY2_QUERY7_REPORT.md'
-PART_S = 'outputs/ESSAY2_QUERY5_PART_S.md'
 CONTRAST_MD = 'outputs/ESSAY2_ANNOUNCEMENT_CONTRAST.md'
 V5 = 'outputs/essay2_v5'
 V5_FAM = f'{V5}/v5_t09_announcement.csv'            # family of four + BH (scripts/265)
 V5_LAD = f'{V5}/v5_t09b_announcement_ladder.csv'    # eight-rung ladder (scripts/265)
+V5C = f'{V5}/constants_essay2.json'                 # constants of record (scripts/270)
+FIN_CELLS = f'{V5}/inline/appendix_financial_cells.csv'   # Table A1 cells (scripts/274)
 SUPERSEDED = 'earlier specification (superseded)'
 
 
@@ -83,7 +87,7 @@ def rung_name(name: str) -> str:
     if 'wcr' in n or 'restricted' in n:
         return 'Wild cluster bootstrap, restricted (governing)'
     if 'cv1' in n or 'cluster' in n:
-        return 'CV1 clustered on parent CIK (comparison)'
+        return 'CV1 clustered on parent filer entity (comparison)'
     return str(name)
 
 
@@ -111,8 +115,9 @@ def coef3(v):
     return fmt_num(v, 3, signed=True)
 
 
-def coef4(v):
-    return fmt_num(v, 4, signed=True)
+def coef3(v):
+    """Signed, 3 decimals: the essay tables' precision for coefficients."""
+    return fmt_num(v, 3, signed=True)
 
 
 def num3(v):
@@ -175,12 +180,6 @@ def ladder_table(d, name_col, download=None):
              download=download)
 
 
-def parse_bh():
-    txt = read_text(Q7)
-    sec = txt.split('Multiplicity position', 1)[-1] if 'Multiplicity position' in txt else ''
-    return re.findall(r'^\s+(.+?): p=([0-9.eE+-]+) vs threshold ([0-9.]+) -> (\w+)', sec, re.M)
-
-
 # ====================================================================== header
 ui.page_header('Essay 2 — Information environment around breach notifications',
                'Is FCC Form 499 registration associated with how long a firm takes to notify the '
@@ -188,34 +187,45 @@ ui.page_header('Essay 2 — Information environment around breach notifications'
 ui.framing_note()
 
 
+def delay_v5():
+    """Delay ladders on the v5 control (scripts/271); BRIDGE rows (old control) dropped."""
+    d = e2v5_table('v5_t17_delay')
+    return d[d['control'].astype(str).str.startswith('v5')].reset_index(drop=True)
+
+
+def bridge_delay():
+    d = e2v5_table('v5_t17_delay')
+    return d[d['control'].astype(str).str.startswith('BRIDGE')].reset_index(drop=True)
+
+
 def sec_findings():
-    lad = supp_table('e2_delay_ladder')
-    raw = lad[lad['outcome'] == lad['outcome'].iloc[0]]
-    d_cv3 = raw[raw['rung'].str.contains('CV3')].iloc[0]
-    vlad = e2_table('t26_inference_ladder')
-    v_cv3 = vlad[vlad['procedure'].str.contains('CV3')].iloc[0]
-    dr = e2_table('t28_design_resolution').iloc[0]
+    dl = delay_v5()
+    d_cv3 = dl[(dl['outcome'] == dl['outcome'].iloc[0]) & dl['rung'].str.startswith('CV3')].iloc[0]
+    vlad = e2v5_table('v5_t03_ladder')
+    v_cv3 = vlad[vlad['rung'].str.startswith('CV3')].iloc[0]
+    dr = e2v5_table('v5_t04_design_resolution').iloc[0]
     fam5, reg5 = v5_announcement()
     bh_txt = ('survives Benjamini–Hochberg' if str(reg5['bh_reject_05']) == 'True'
               else 'does not survive Benjamini–Hochberg')
     n_fam = len(fam5)
-    coding = 'raw-day coding' if 'raw' in str(d_cv3['outcome']) else f'coding: {d_cv3["outcome"]}'
 
     def verdict(p):
         return 'null' if p >= 0.05 else 'rejects at 5%'
 
     ui.key_findings([
-        f'**Primary 1 — disclosure delay ({verdict(d_cv3["p"])}).** Form 499 events notify '
-        f'{fmt_num(d_cv3["coef"], 1, signed=True)} days later on average ({coding}), '
-        f'CV3 p = {fmt_p(d_cv3["p"])}; the design detects only effects of about '
+        f'**Primary 1 — disclosure delay ({verdict(d_cv3["p"])}).** Form 499 registrant events '
+        f'notify {fmt_num(d_cv3["coef"], 1, signed=True)} days later on average '
+        f'({d_cv3["outcome"]}), CV3 p = {fmt_p(d_cv3["p"])}; the design detects only effects of about '
         f'{fmt_num(d_cv3["mde80_cv3"], 0)} days or more with 80% power.',
-        f'**Primary 2 — post-notification volatility ({verdict(v_cv3["p"])}).** Form 499 coefficient '
-        f'{coef3(v_cv3["coef"])} daily pp, CV3 p = {fmt_p(v_cv3["p"])}; MDE at 80% power '
-        f'{num3(dr["mde_daily"])} daily pp ({fmt_num(dr["mde_annualized"], 2)} pp annualized)'
-        + (' — an underpowered null, not evidence of equivalence.' if not bool(dr['negligible'])
+        f'**Primary 2 — post-notification abnormal return volatility ({verdict(v_cv3["p"])}).** '
+        f'Registrant coefficient {coef3(v_cv3["coef"])} daily pp (M4), CV3 p = {fmt_p(v_cv3["p"])}; '
+        f'MDE at 80% power {num3(dr["mde80_daily"])} daily pp '
+        f'({fmt_num(dr["mde80_ann"], 2)} pp annualized), {fmt_num(dr["mde_over_sesoi"], 2)} times the '
+        'smallest effect of interest'
+        + (' — an underpowered null, not evidence of equivalence.' if not bool(dr['ci90_inside_sesoi'])
            else '.'),
         f'**Secondary (exploratory, added after the primary nulls) — announcement-window '
-        f'elevation.** Form 499 coefficient {coef3(reg5["coef"])} daily pp, CV3 p = '
+        f'elevation.** Registrant coefficient {coef3(reg5["coef"])} daily pp, CV3 p = '
         f'{fmt_p(reg5["p"])}; {bh_txt} within its {n_fam}-test exploratory family.',
     ])
 
@@ -226,7 +236,7 @@ st.markdown(
     'The essay asks two descriptive questions about publicly traded firms that notified a data breach '
     'after the CPNI breach rule (47 CFR 64.2011) took effect: **(a)** is FCC Form 499 registration '
     'status associated with how long a firm takes to notify the public, and **(b)** is it associated '
-    'with a persistent change in the firm\'s return volatility after notification? '
+    'with a persistent change in the firm\'s abnormal return volatility after notification? '
     'The rule sets a notification clock for law enforcement and an embargo on public disclosure until '
     'that clock runs — a *floor* on how soon a registered carrier may go public, not a ceiling on how '
     'late it may do so. Both primary answers are nulls; an exploratory secondary result on the '
@@ -238,23 +248,25 @@ ui.section('Sample')
 
 def sec_sample():
     d = read_csv(T1)[['final_cik', 'fcc_form499']]
+    v = e2v5_constants()
     n = len(d)
     tr = d[d['fcc_form499'] == 1]
     g = d['final_cik'].nunique()
     g1 = tr['final_cik'].nunique()
-    c = st.columns(4)
+    c = st.columns(5)
     c[0].metric('Events (N)', fmt_int(n))
-    c[1].metric('Form 499 events', fmt_int(len(tr)), help=f'{n - len(tr):,} control events')
-    c[2].metric('Treated parent CIKs (G1)', fmt_int(g1))
-    c[3].metric('Clusters (parent CIKs, G)', fmt_int(g))
-    t16 = e2_table('t16_delay_on_treatment')
-    if not ((t16['n'] == n).all() and (t16['G'] == g).all() and (t16['G1'] == g1).all()):
-        st.warning('The regression tables report a different N/G/G1 than the final-sample file — '
+    c[1].metric('Form 499 registrant events', fmt_int(len(tr)), help=f'{n - len(tr):,} other events')
+    c[2].metric('Registrant parents (G1)', fmt_int(g1))
+    c[3].metric('Clusters (parent filer entities, G)', fmt_int(g))
+    c[4].metric('Effective clusters (G*)', fmt_num(v['primary_G_star'], 1),
+                help=f'Carter–Schnepel–Steigerwald; cluster-size CV {fmt_num(v["cluster_size_cv_ddof0"], 2)}')
+    if not (int(v['primary_N']) == n and int(v['primary_G']) == g and int(v['primary_G1']) == g1):
+        st.warning('The v5 constants report a different N/G/G1 than the final-sample file — '
                    'check the pipeline outputs.')
-    st.caption(f'With G1 = {g1} treated clusters, conventional clustered SEs are unreliable; the '
-               'governing inference rung throughout is CV3 (cluster jackknife on parent CIK) with the '
-               'restricted wild cluster bootstrap. HC3 is shown only for comparison.')
-    source(T1 + ' (aggregate counts only)', f'{E2}/t16_delay_on_treatment.csv')
+    st.caption(f'With G1 = {g1} registrant parents, conventional clustered SEs are unreliable; the '
+               'governing inference rung throughout is CV3 (cluster jackknife on the parent filer '
+               'entity) with the restricted wild cluster bootstrap. HC3 is shown only for comparison.')
+    source(T1 + ' (aggregate counts only; the frozen sample scripts/263 asserts)', V5C)
     with st.expander('Sample attrition ledger'):
         st.markdown(fix_text(e2_ledger_md()))
         source(LEDGER_MD)
@@ -267,65 +279,55 @@ ui.section('Primary result 1 — Disclosure delay')
 
 
 def sec_delay():
-    lad = supp_table('e2_delay_ladder')
+    lad = delay_v5()
     outcomes = list(dict.fromkeys(lad['outcome']))
     first = lad.iloc[0]
     st.markdown(
-        f'Disclosure delay (days from breach to public notification) regressed on Form 499 status, '
-        f'N = {fmt_int(first["N"])}, {fmt_int(first["n_treated_events"])} treated events, '
+        f'Disclosure delay (days from breach to the agency reporting date) regressed on Form 499 '
+        f'registration and the M4 controls, with the v5 pre-window volatility as the volatility control; '
+        f'N = {fmt_int(first["N"])}, {fmt_int(first["n_treated"])} registrant events, '
         f'G = {fmt_int(first["G"])}, G1 = {fmt_int(first["G1"])}. Three codings of the outcome; every '
         'rung of the inference ladder is shown. Navy = governing rungs.')
     tabs = st.tabs([oc[0].upper() + oc[1:] for oc in outcomes])
     for tab, oc in zip(tabs, outcomes):
         with tab:
             d = lad[lad['outcome'] == oc].copy()
-            gov = d[d['rung'].str.contains('CV3')].iloc[0]
-            wcr = d[d['rung'].str.contains('WCR restricted')].iloc[0]
+            gov = d[d['rung'].str.startswith('CV3')].iloc[0]
+            wcr = d[d['rung'].str.startswith('WCR restricted')].iloc[0]
             unit = 'days' if 'log' not in oc else 'log(1+days)'
+            dp = 2 if 'log' not in oc else 3   # the essay's Table 14 precision
             c = st.columns(4)
-            c[0].metric('Form 499 coefficient', fmt_num(gov['coef'], 2, signed=True), help=unit)
+            c[0].metric('Registrant coefficient', fmt_num(gov['coef'], dp, signed=True), help=unit)
             c[1].metric('CV3 p (governing)', fmt_p(gov['p']))
             c[2].metric('Bootstrap p (governing)', fmt_p(wcr['p']))
-            c[3].metric('MDE, 80% power', fmt_num(gov['mde80_cv3'], 2),
-                        help=f'{gov["mde80_share_of_mean"]:.0%} of the outcome mean '
-                             f'({fmt_num(gov["mean_outcome"], 2)}); units as the outcome')
-            ui.chart(ladder_chart(d, 'coef', 'rung', f'Form 499 coefficient ({unit}), 95% CI'))
+            c[3].metric('MDE, 80% power', fmt_num(gov['mde80_cv3'], dp), help=f'units: {unit}')
+            ui.chart(ladder_chart(d, 'coef', 'rung', f'Registrant coefficient ({unit}), 95% CI'))
             slug = re.sub(r'[^a-z0-9]+', '_', oc.lower()).strip('_')
             ladder_table(d, 'rung', download=f'essay2_delay_ladder_{slug}.csv')
-            notes = [fix_text(x) for x in d['note'].dropna().unique()]
-            if notes:
-                st.caption('Restricted bootstrap: ' + '; '.join(notes) + '.')
             st.caption(
                 f'The smallest effect this design could detect with 80% power on the governing rung is '
-                f'{fmt_num(gov["mde80_cv3"], 2)} ({unit}) — {gov["mde80_share_of_mean"]:.0%} of the '
-                'sample mean. The null is therefore uninformative about effects smaller than that; it is '
-                'reported as an underpowered null, not as evidence of no association.')
-    source(LADDER)
+                f'{fmt_num(gov["mde80_cv3"], 2)} ({unit}). The null is therefore uninformative about '
+                'smaller effects; it is reported as an underpowered null, not as evidence of no '
+                'association.')
+    source(f'{V5}/v5_t17_delay.csv (v5 control rows)')
 
-    with st.expander('Cross-check: CV1 (parent-clustered) delay regressions from the essay table'):
-        t16 = e2_table('t16_delay_on_treatment')
-        ui.table(add_ci(t16),
-                 columns={'dv': 'Outcome', 'coef': 'Coefficient', 'se': 'SE', 'ci': '95% CI',
-                          'p': 'p-value', 'df': 'df', 'n': 'N', 'G': 'Clusters (G)',
-                          'G1': 'Treated clusters (G1)'},
-                 formats={'Coefficient': coef3, 'SE': num3, 'p-value': fmt_p, 'df': fmt_int})
-        st.caption('CV1 is a comparison rung (downward-biased SEs with few treated clusters). The '
-                   'coefficients must match the ladder above.')
-        mism = []
-        for _, r in t16.iterrows():
-            m = lad[(lad['outcome'] == r['dv']) & lad['rung'].str.startswith('CV1')]
-            if len(m) and abs(m.iloc[0]['coef'] - r['coef']) > 0.01:
-                mism.append(r['dv'])
-        if mism:
-            st.warning('Ladder and t16 coefficients disagree for: ' + ', '.join(mism))
-        source(f'{E2}/t16_delay_on_treatment.csv')
+    with st.expander(f'Delay on the earlier volatility control — {SUPERSEDED}'):
+        b = bridge_delay()
+        b = b[b['rung'].str.startswith('CV3')]
+        ui.table(add_ci(b), columns={'outcome': 'Outcome', 'coef': 'Coefficient', 'se': 'CV3 SE',
+                                     'ci': '95% CI', 'p': 'CV3 p', 'N': 'N'},
+                 formats={'Coefficient': coef3, 'CV3 SE': num3, 'CV3 p': fmt_p, 'N': fmt_int})
+        st.caption('The same regressions with the earlier raw-return pre-window SD as the control '
+                   '(the defense-supplement ladder, scripts/249). Bridge rows only; the v5 rows above '
+                   'are current.')
+        source(f'{V5}/v5_t17_delay.csv (BRIDGE rows)')
 
     st.subheader('Delay distribution by group')
     d = read_csv(T1)[['fcc_form499', 'disclosure_delay_days']].dropna()
-    q = e2_table('t17_delay_distribution')
+    q = e2v5_appendix('25D_delay_distribution')
     cap = float(q['p95'].max())
     fig = go.Figure()
-    for grp, val, col in [('Form 499 (treated)', 1, TREATED), ('Control', 0, CONTROL)]:
+    for grp, val, col in [('Form 499 registrant', 1, TREATED), ('Other firm', 0, CONTROL)]:
         x = d.loc[d['fcc_form499'] == val, 'disclosure_delay_days'].clip(upper=cap)
         fig.add_trace(go.Histogram(x=x, name=grp, marker_color=col, opacity=0.7,
                                    histnorm='percent', nbinsx=30))
@@ -336,75 +338,79 @@ def sec_delay():
     ui.chart(fig)
     tq = q.set_index('group')
     qd = q.copy()
-    qd['group'] = qd['group'].map(lambda s: 'Form 499 (treated)' if s == 'treated'
-                                  else 'Control' if s == 'control' else s)
+    qd['group'] = qd['group'].map(lambda s: 'Form 499 registrant' if s == 'treated'
+                                  else 'Other firm' if s == 'control' else s)
     f0 = lambda v: fmt_num(v, 0)  # noqa: E731
     f1 = lambda v: fmt_num(v, 1)  # noqa: E731
-    ui.table(qd, columns={'group': 'Group', 'n': 'Events', 'zeros': 'Same-day', 'p25': 'p25',
+    ui.table(qd, columns={'group': 'Group', 'n': 'Events', 'zeros': 'Zero delay', 'p25': 'p25',
                           'p50': 'Median', 'p75': 'p75', 'p90': 'p90', 'p95': 'p95', 'max': 'Max',
                           'mean': 'Mean', 'sd': 'SD'},
-             formats={'Events': fmt_int, 'Same-day': fmt_int, 'p25': f0, 'Median': f0, 'p75': f0,
+             formats={'Events': fmt_int, 'Zero delay': fmt_int, 'p25': f0, 'Median': f0, 'p75': f0,
                       'p90': f0, 'p95': f0, 'Max': f0, 'Mean': f1, 'SD': f1})
+    te = e2v5_table('v5_t17d_delay_distribution_tests')
+    bf = te[te['test'] == 'Brown-Forsythe, all delays'].iloc[0]
     st.caption(
-        f'Medians are close (treated {tq.loc["treated", "p50"]:.0f} vs control '
-        f'{tq.loc["control", "p50"]:.0f} days) and both groups have a mass of same-day notifications '
-        f'({tq.loc["treated", "zeros"]:.0f} of {tq.loc["treated", "n"]:.0f} treated, '
-        f'{tq.loc["control", "zeros"]:.0f} of {tq.loc["control", "n"]:.0f} control). The treated mean is '
-        'pulled up by a long right tail, which is why the winsorized and log codings are reported. '
-        'All values in days.')
-    source(f'{E2}/t17_delay_distribution.csv', T1 + ' (delay variable only)')
+        f'Medians are close (registrant {tq.loc["treated", "p50"]:.0f} vs other '
+        f'{tq.loc["control", "p50"]:.0f} days) and both groups have a mass of zero delays '
+        f'({tq.loc["treated", "zeros"]:.0f} of {tq.loc["treated", "n"]:.0f} registrant, '
+        f'{tq.loc["control", "zeros"]:.0f} of {tq.loc["control", "n"]:.0f} other). The registrant mean '
+        'is pulled up by a long right tail, which is why the capped and log codings are reported; the '
+        f'Brown–Forsythe test of equal spread gives p = {fmt_p(bf["p"])}. All values in days.')
+    source(f'{V5}/appendix/25D_delay_distribution.csv', f'{V5}/v5_t17d_delay_distribution_tests.csv',
+           T1 + ' (delay variable only)')
 
 
 guard(sec_delay)
 
 # ====================================================================== primary 2: volatility
-ui.section('Primary result 2 — Post-notification volatility change')
+ui.section('Primary result 2 — Post-notification abnormal return volatility')
 
 DESC_LABELS = {
-    'e2_vol_change': 'Volatility change (post − pre SD, daily pp)',
-    'e2_pre_sd': 'Pre-window return SD (daily pp)',
-    'e2_post_sd': 'Post-window return SD (daily pp)',
-    'disclosure_delay_days': 'Disclosure delay (days)',
-    'delay_w': 'Disclosure delay, winsorized p99 (days)',
-    'firm_size_log': 'Firm size (log assets)',
+    'dv': 'Change in abnormal return volatility (daily pp)',
+    'pre_sd': 'Pre-window abnormal return volatility, [−60, −11] (daily pp)',
+    'post_sd': 'Post-window abnormal return volatility, [+1, +20] (daily pp)',
+    'delay_w': 'Disclosure gap, capped at p99 (days)',
+    'firm_size_log': 'Log total assets',
     'leverage': 'Leverage',
     'roa': 'Return on assets',
-    'health_breach': 'Health-data breach (share)',
+    'health_breach': 'Health-breach flag (share)',
     'prior_events': 'Prior breach events',
 }
 
 
 def sec_vol():
-    lad = e2_table('t26_inference_ladder')
-    lad['bias'] = lad['bias'].map(fix_text)
+    lad = e2v5_table('v5_t03_ladder')
     coef = lad['coef'].iloc[0]
-    gov = lad[lad['procedure'].str.contains('CV3')].iloc[0]
-    wcr = lad[lad['procedure'].str.startswith('WCR wild')].iloc[0]
-    hc3 = lad[lad['procedure'].str.contains('HC3')].iloc[0]
+    gov = lad[lad['rung'].str.startswith('CV3')].iloc[0]
+    wcr = lad[lad['rung'].str.startswith('WCR restricted')].iloc[0]
+    hc3 = lad[lad['rung'] == 'HC3'].iloc[0]
     c = st.columns(4)
-    c[0].metric('Coefficient (daily pp)', coef3(coef))
+    c[0].metric('Registrant coefficient (daily pp)', coef3(coef))
     c[1].metric('CV3 p (governing)', fmt_p(gov['p']))
     c[2].metric('Bootstrap p (governing)', fmt_p(wcr['p']))
     c[3].metric('HC3 p (comparison only)', fmt_p(hc3['p']))
     st.markdown(
-        f'Change in daily return volatility (post-window minus pre-window SD, percentage points) '
-        f'regressed on Form 499 status. The estimate is positive ({coef3(coef)}) but every calibrated '
-        f'rung includes zero: CV3 95% CI {fmt_ci(gov["ci_lo"], gov["ci_hi"], 3)}. Even the '
-        f'disqualified HC3 rung does not reject (p = {fmt_p(hc3["p"])}).')
-    ui.chart(ladder_chart(lad, 'coef', 'procedure', 'Form 499 coefficient (daily pp), 95% CI'))
-    ladder_table(lad, 'procedure', download='essay2_volatility_ladder.csv')
-    st.markdown('**Known behaviour of each rung** (from the output table)\n' + '\n'.join(
-        f'- *{rung_name(r["procedure"])}* — {r["bias"]}' for _, r in lad.iterrows()
-        if isinstance(r['bias'], str)))
-    source(f'{E2}/t26_inference_ladder.csv')
+        f'The dependent variable is the SD of daily abnormal returns (stock return minus the CRSP '
+        f'value-weighted market return) over trading days [+1, +20] after the agency reporting date '
+        f'minus the same SD over [−60, −11], in percentage points; primary model M4, '
+        f'N = {fmt_int(gov["N"])}. The estimate is positive ({coef3(coef)}) but every calibrated rung '
+        f'includes zero: CV3 95% CI {fmt_ci(gov["ci_lo"], gov["ci_hi"], 3)}. Even the HC3 rung, which '
+        f'ignores clustering, does not reject (p = {fmt_p(hc3["p"])}).')
+    ui.chart(ladder_chart(lad, 'coef', 'rung', 'Registrant coefficient (daily pp), 95% CI'))
+    ladder_table(lad, 'rung', download='essay2_volatility_ladder.csv')
+    st.caption('OLS, HC1 and HC3 treat events as independent and understate the SE when treatment '
+               'varies across few parents; CV1 clusters on the parent filer entity but is biased '
+               'downward with few treated clusters; CV3 and the restricted bootstrap govern; the '
+               'unrestricted and Webb bootstraps are robustness rows and report a p-value only.')
+    source(f'{V5}/v5_t03_ladder.csv')
 
     st.subheader('What the design can and cannot rule out')
-    dr = e2_table('t28_design_resolution').iloc[0]
+    dr = e2v5_table('v5_t04_design_resolution').iloc[0]
     c = st.columns(4)
-    c[0].metric('MDE, daily pp', num3(dr['mde_daily']))
-    c[1].metric('MDE, annualized pp', fmt_num(dr['mde_annualized'], 2))
+    c[0].metric('MDE80, daily pp', num3(dr['mde80_daily']))
+    c[1].metric('MDE80, annualized pp', fmt_num(dr['mde80_ann'], 2))
     c[2].metric('SESOI, daily pp', num3(dr['sesoi_daily']))
-    c[3].metric('Negligible?', 'Yes' if bool(dr['negligible']) else 'No')
+    c[3].metric('90% CI inside ± SESOI?', 'Yes' if bool(dr['ci90_inside_sesoi']) else 'No')
     s = dr['sesoi_daily']
     fig = go.Figure()
     fig.add_shape(type='rect', x0=-s, x1=s, y0=-0.5, y1=0.5, fillcolor=COLORS['band'],
@@ -420,41 +426,46 @@ def sec_vol():
                              marker=dict(size=14, symbol='square', color=COLORS['band'],
                                          line=dict(color=COLORS['navy'], width=1))))
     fig.add_vline(x=0, line_dash='dash', line_color=COLORS['muted'])
-    fig.update_layout(height=230, xaxis_title='Form 499 coefficient, daily pp',
+    fig.update_layout(height=230, xaxis_title='Registrant coefficient, daily pp',
                       legend=legend_top(), margin=dict(l=10, r=20, t=50, b=50))
     ui.chart(fig)
     st.caption(
-        f'The 90% CI {fmt_ci(dr["ci90_lo"], dr["ci90_hi"], 3)} is not contained in the band of effects '
-        f'judged too small to matter (± {num3(s)}), so the null cannot be read as equivalence: it is a '
-        f'directional, underpowered null. The design detects with 80% power only effects of '
-        f'{num3(dr["mde_daily"])} daily pp ({fmt_num(dr["mde_annualized"], 2)} pp annualized) or larger.'
-        if not bool(dr['negligible']) else
+        f'TOST: the lower test rejects (p = {fmt_p(dr["tost_p_lower"])}), so effects below −SESOI are '
+        f'ruled out; the upper test does not (p = {fmt_p(dr["tost_p_upper"])}), so a positive effect as '
+        f'large as SESOI ({num3(s)} daily pp, {fmt_num(dr["sesoi_ann"], 2)} annualized) cannot be '
+        f'excluded. The 90% CI {fmt_ci(dr["ci90_lo"], dr["ci90_hi"], 3)} is not inside ± SESOI: a '
+        f'directional, underpowered null. An MDE80 of 5 pp annualized would need '
+        f'{fmt_int(dr["required_parents_5pp_ann"])} treated parents; as treated parents grow without '
+        f'limit the MDE80 falls only to {num3(dr["floor_daily"])} daily pp.'
+        if not bool(dr['ci90_inside_sesoi']) else
         f'The 90% CI {fmt_ci(dr["ci90_lo"], dr["ci90_hi"], 3)} lies inside ± {num3(s)}.')
-    t28 = add_ci(e2_table('t28_design_resolution'), 'ci90_lo', 'ci90_hi')
-    t28['negligible'] = t28['negligible'].map(lambda b: 'Yes' if bool(b) else 'No')
-    ui.table(t28, columns={'mde_daily': 'MDE (80% power), daily pp',
-                           'mde_annualized': 'MDE (80% power), annualized pp',
-                           'sesoi_daily': 'SESOI, daily pp', 'ci': '90% CI',
-                           'negligible': 'Negligible?',
-                           'tost_car_converted_p': 'TOST p (CAR-converted)',
-                           'bloom_factor': 'Bloom factor'},
-             formats={'MDE (80% power), daily pp': num3, 'SESOI, daily pp': num3,
-                      'TOST p (CAR-converted)': fmt_p, 'Bloom factor': num3})
-    source(f'{E2}/t28_design_resolution.csv')
+    t4 = add_ci(e2v5_table('v5_t04_design_resolution'), 'ci90_lo', 'ci90_hi')
+    ui.table(t4, columns={'sesoi_daily': 'SESOI, daily pp', 'mde80_daily': 'MDE80, daily pp',
+                          'mde80_ann': 'MDE80, annualized pp', 'mde_over_sesoi': 'MDE80 / SESOI',
+                          'ci': '90% CI', 'tost_p_lower': 'TOST p (lower)',
+                          'tost_p_upper': 'TOST p (upper)',
+                          'required_parents_5pp_ann': 'Treated parents for MDE80 = 5 pp ann.'},
+             formats={'SESOI, daily pp': num3, 'MDE80, daily pp': num3, 'TOST p (lower)': fmt_p,
+                      'TOST p (upper)': fmt_p, 'Treated parents for MDE80 = 5 pp ann.': fmt_int})
+    source(f'{V5}/v5_t04_design_resolution.csv')
 
-    with st.expander('Descriptive statistics by Form 499 status'):
-        t2 = e2_table('t2_descriptives_by_treatment')
-        t2['variable'] = t2['variable'].map(lambda v: DESC_LABELS.get(v, v))
-        ui.table(t2, columns={'variable': 'Variable', 'mean_treated': 'Mean (Form 499)',
-                              'sd_treated': 'SD (Form 499)', 'mean_control': 'Mean (control)',
-                              'sd_control': 'SD (control)', 'n_treated': 'N (Form 499)',
-                              'n_control': 'N (control)'},
-                 formats={c: num3 for c in ('Mean (Form 499)', 'SD (Form 499)', 'Mean (control)',
-                                            'SD (control)')} | {'N (Form 499)': fmt_int,
-                                                                'N (control)': fmt_int})
-        st.caption('Treated events come from markedly larger firms (firm size, log assets), the main '
-                   'reason the size-conditioned and size-quartile checks below exist.')
-        source(f'{E2}/t2_descriptives_by_treatment.csv')
+    with st.expander('Descriptive statistics by registration'):
+        a = e2v5_appendix('02A_descriptives_v5')
+        b = e2v5_appendix('02B_descriptives_v5_differences').set_index('variable')
+        tr = a[a['group'] == 'treated'].set_index('variable')
+        co = a[a['group'] == 'control'].set_index('variable')
+        t2 = pd.DataFrame({'variable': tr.index, 'mean_t': tr['mean'].values, 'sd_t': tr['sd'].values,
+                           'mean_c': co.loc[tr.index, 'mean'].values, 'sd_c': co.loc[tr.index, 'sd'].values,
+                           'diff': b.loc[tr.index, 'diff'].values, 'p': b.loc[tr.index, 'p'].values})
+        t2['variable'] = t2['variable'].map(lambda v_: DESC_LABELS.get(v_, v_))
+        ui.table(t2, columns={'variable': 'Variable', 'mean_t': 'Mean (registrant)',
+                              'sd_t': 'SD (registrant)', 'mean_c': 'Mean (other)', 'sd_c': 'SD (other)',
+                              'diff': 'Difference', 'p': 'Welch p'},
+                 formats={c_: num3 for c_ in ('Mean (registrant)', 'SD (registrant)', 'Mean (other)',
+                                              'SD (other)', 'Difference')} | {'Welch p': fmt_p})
+        st.caption('Registrant events come from markedly larger firms (log total assets), the main '
+                   'reason the size-quartile checks below exist.')
+        source(f'{V5}/appendix/02A_descriptives_v5.csv', f'{V5}/appendix/02B_descriptives_v5_differences.csv')
 
 
 guard(sec_vol)
@@ -481,7 +492,7 @@ def sec_announce():
         f'returns need no estimation window).', icon=':material/history:')
 
     c = st.columns(4)
-    c[0].metric('Coefficient (daily pp)', coef4(cv3['coef']))
+    c[0].metric('Coefficient (daily pp)', coef3(cv3['coef']))
     c[1].metric('CV3 p (governing)', fmt_p(cv3['p']))
     c[2].metric('Bootstrap p (governing)', fmt_p(wcr['p']))
     c[3].metric('N', fmt_int(cv3['N']))
@@ -489,7 +500,7 @@ def sec_announce():
                        role=lad['rung'].map(lambda r_: ROLE[rung_kind(r_)]))
     ui.table(rungs, columns={'label': 'Inference rung', 'role': 'Role', 'coef': 'Coefficient',
                              'se': 'SE', 'p': 'p-value', 'ci_lo': '95% CI low', 'ci_hi': '95% CI high'},
-             formats={'Coefficient': coef4, 'SE': num3, 'p-value': fmt_p, '95% CI low': num3,
+             formats={'Coefficient': coef3, 'SE': num3, 'p-value': fmt_p, '95% CI low': num3,
                       '95% CI high': num3},
              download='essay2_v5_announcement_ladder.csv')
     st.markdown(
@@ -559,159 +570,201 @@ def sec_announce():
 
 guard(sec_announce)
 
+# ====================================================================== chair's checks
+ui.section('Chair\'s checks',
+           'Two checks requested after the defense (scripts/264 and 269, committed b7c0b13).')
+
+
+def sec_chair():
+    v = e2v5_constants()
+    st.markdown('**Primary model M4 on events reported before December 18, 2023**')
+    rows = pd.DataFrame([
+        dict(sample='Full sample (primary)', N=v['primary_N'], treated=v['primary_treated'],
+             G1=v['primary_G1'], G=v['primary_G'], G_star=v['primary_G_star'], coef=v['primary_coef'],
+             se=v['primary_se_cv3'], p=v['primary_p_cv3'], p_wcr=v['primary_p_wcr']),
+        dict(sample=f'Reported before {v["pre20231218_cutoff"]}', N=v['pre20231218_N'],
+             treated=v['pre20231218_treated'], G1=v['pre20231218_G1'], G=v['pre20231218_G'],
+             G_star=v['pre20231218_G_star'], coef=v['pre20231218_coef'], se=v['pre20231218_se_cv3'],
+             p=v['pre20231218_p_cv3'], p_wcr=v['pre20231218_p_wcr']),
+    ])
+    ui.table(rows, columns={'sample': 'Sample', 'N': 'N', 'treated': 'Registrant events',
+                            'G1': 'Registrant parents', 'G': 'G', 'G_star': 'G*',
+                            'coef': 'Coefficient', 'se': 'CV3 SE', 'p': 'CV3 p', 'p_wcr': 'WCR p'},
+             formats={'N': fmt_int, 'Registrant events': fmt_int, 'Registrant parents': fmt_int,
+                      'G': fmt_int, 'G*': lambda x: fmt_num(x, 1), 'Coefficient': coef3,
+                      'CV3 SE': num3, 'CV3 p': fmt_p, 'WCR p': fmt_p})
+    st.caption(
+        f'The restriction drops {fmt_int(v["pre20231218_dropped_treated"])} registrant and '
+        f'{fmt_int(v["pre20231218_dropped_control"])} other events and keeps every registrant parent; '
+        'the estimate stays positive and the test still does not reject. Full ladder, seed 499. This '
+        'check is reported as a robustness constant and is not counted in the program test total.')
+    source(V5C + ' (pre20231218_* keys, scripts/269)')
+
+    st.markdown('**Event outcomes by type of information exposed (descriptive, Table A1)**')
+    cells = read_csv(FIN_CELLS)
+    lab = {'financial': 'Financial', 'non-financial': 'Non-financial', 'unknown': 'Unknown'}
+    cells['cell'] = [f'{lab.get(c_, c_)}, {"Form 499 registrant" if r_ == 1 else "other firm"}'
+                     for c_, r_ in zip(cells['info_class'], cells['registrant'])]
+    ui.table(cells, columns={'cell': 'Information type, group', 'events': 'Events',
+                             'parents': 'Parent filer entities', 'car_mean': 'CAR [−1, +1] %, mean',
+                             'car_median': 'CAR [−1, +1] %, median', 'dvol_mean': 'Change in volatility, mean',
+                             'dvol_median': 'Change in volatility, median'},
+             formats={'Events': fmt_int, 'Parent filer entities': fmt_int,
+                      'CAR [−1, +1] %, mean': coef3, 'CAR [−1, +1] %, median': coef3,
+                      'Change in volatility, mean': coef3, 'Change in volatility, median': coef3})
+    st.caption(
+        'Descriptive only: no regression is estimated, no test is reported, and no inference is drawn. '
+        'An event is financial when the Privacy Rights Clearinghouse information-affected field (the '
+        'field the health flag uses) mentions payment cards, bank or financial accounts, routing '
+        'numbers, Social Security numbers, tax identifiers, financial information or records, payment '
+        'information, CVVs or security codes; a bare account number does not count (carrier service '
+        'accounts). Missing or all-unknown fields are coded unknown. The rule is stored as '
+        '`fin_info_rule` in the constants. CAR is the sum of daily market-adjusted returns over trading '
+        f'days [−1, +1] around the agency reporting date, in percent. Smallest cell: '
+        f'{fmt_int(cells["parents"].min())} parent filer entities.')
+    source(FIN_CELLS + ' (scripts/274 --appendix-financial)', f'{V5}/v5_event_panel.csv (scripts/264)')
+
+
+guard(sec_chair)
+
 # ====================================================================== robustness
 ui.section('Robustness',
-           'Each check re-estimates the volatility result. Unless the table says otherwise, the '
-           'p-values in these tables are from conventional SEs, not the governing CV3 rung.')
+           'Each check re-estimates the primary volatility result (M4, CV3 by parent filer entity) '
+           'unless the table says otherwise.')
 
 
-def rob_s1():
-    t = e2_table('t37_s1_s2_main')
-    t['spec'] = t['spec'].map(fix_text)
+def rob_windows():
+    dp = e2v5_table('v5_t05_dynamic_path')
+    bm = e2v5_table('v5_t06_benchmarks')
+    blab = {'mkt_adj': 'Market-adjusted (primary)', 'mm': 'Market model', 'ff3': 'Fama–French 3-factor'}
+    bm['label'] = [f'{blab.get(b_, b_)}, {w_}' for b_, w_ in zip(bm['benchmark'], bm['post_window'])]
     fig = go.Figure()
-    for _, r in t.iterrows():
+    for _, r in bm.iterrows():
+        prim = r['benchmark'] == 'mkt_adj' and r['post_window'] == '[+1,+20]'
+        col = COLORS['navy'] if prim else COLORS['comparison']
         fig.add_trace(go.Scatter(
-            x=[r['coef']], y=[r['spec']], mode='markers', showlegend=False,
-            marker=dict(size=14, color=COLORS['navy']),
-            error_x=dict(type='data', symmetric=False, array=[r['ci_hi'] - r['coef']],
-                         arrayminus=[r['coef'] - r['ci_lo']], color=COLORS['navy'], thickness=3,
-                         width=6),
-            hovertemplate=(f"{r['spec']}<br>coefficient {coef3(r['coef'])}<br>95% CI "
-                           f"{fmt_ci(r['ci_lo'], r['ci_hi'], 3)}<extra></extra>")))
+            x=[r['coef']], y=[r['label']], mode='markers', showlegend=False,
+            marker=dict(size=14, color=col),
+            error_x=dict(type='data', symmetric=False, array=[r['ci3_hi'] - r['coef']],
+                         arrayminus=[r['coef'] - r['ci3_lo']], color=col, thickness=3, width=6),
+            hovertemplate=(f"{r['label']}<br>coefficient {coef3(r['coef'])}<br>CV3 p "
+                           f"{fmt_p(r['p_cv3'])}<extra></extra>")))
     fig.add_vline(x=0, line_dash='dash', line_color=COLORS['muted'])
-    fig.update_layout(xaxis_title='Form 499 coefficient (daily pp), 95% CI', height=150 + 55 * len(t),
-                      yaxis=dict(autorange='reversed'), margin=dict(l=10, r=20, t=30, b=50))
+    fig.update_layout(xaxis_title='Registrant coefficient (daily pp), CV3 95% CI',
+                      height=150 + 45 * len(bm), yaxis=dict(autorange='reversed'),
+                      margin=dict(l=10, r=20, t=30, b=50))
     ui.chart(fig)
-    ui.table(add_ci(t), columns={'spec': 'Specification', 'coef': 'Coefficient', 'se': 'SE',
-                                 'ci': '95% CI', 'n': 'N', 'n_treated': 'Treated events'},
-             formats={'Coefficient': coef3, 'SE': num3, 'N': fmt_int, 'Treated events': fmt_int})
-    n_cross = int(((t['ci_lo'] < 0) & (t['ci_hi'] > 0)).sum())
-    st.caption(f'{n_cross} of {len(t)} specifications have a 95% CI that includes zero.')
-    source(f'{E2}/t37_s1_s2_main.csv')
+    ui.table(dp, columns={'post_window': 'Post-window', 'coef': 'Coefficient', 'se_cv3': 'CV3 SE',
+                          'p_cv3': 'CV3 p', 'p_wcr': 'WCR p', 'bh_adj_p': 'BH-adjusted p', 'N': 'N'},
+             formats={'Coefficient': coef3, 'CV3 SE': num3, 'CV3 p': fmt_p, 'WCR p': fmt_p,
+                      'BH-adjusted p': fmt_p, 'N': fmt_int})
+    st.caption(f'Post-windows ending at +5, +10 and +20 form one BH family of {len(dp)}; '
+               f'{int((dp["p_cv3"] < 0.05).sum())} has CV3 p below .05. Model benchmarks need 80% of '
+               f'[−250, −30], leaving N = {fmt_int(bm["N"].min())}.')
+    source(f'{V5}/v5_t05_dynamic_path.csv', f'{V5}/v5_t06_benchmarks.csv')
 
 
 def rob_placebo():
-    t = e2_table('t41_placebo').rename(columns={'Unnamed: 0': 'statistic'})
-    names = {'count': 'Reassignments', 'mean': 'Mean', 'std': 'Standard deviation', 'min': 'Minimum',
-             '25%': '25th percentile', '50%': 'Median', '75%': '75th percentile', 'max': 'Maximum'}
-    t['value'] = [fmt_int(v) if s == 'count' else fmt_num(v, 3) for s, v in
-                  zip(t['statistic'], t['placebo_t'])]
-    t['label'] = t['statistic'].map(lambda s: names.get(s, s))
-    sd = t.loc[t['statistic'] == 'std', 'placebo_t'].iloc[0]
-    line = next((l.strip() for l in read_text(PART_S).splitlines()
-                 if 'PLACEBO-TREATMENT' in l), None)
-    c1, c2 = st.columns([1, 2])
-    with c1:
-        ui.table(t, columns={'label': 'Placebo CV1 t-statistic', 'value': 'Value'})
-    with c2:
-        st.markdown(
-            f'Distribution of CV1 t-statistics when treatment is randomly reassigned at the parent '
-            f'level. Under well-calibrated SEs the spread would be about 1; it is {fmt_num(sd, 2)}, so '
-            'CV1 SEs are too small — this is a diagnostic of the inference procedure (and the reason '
-            'CV3 governs), not a p-value for the treatment effect.')
-        if line:
-            st.markdown('From the report:')
-            st.markdown(f'> {fix_text(line)}')
-    source(f'{E2}/t41_placebo.csv', PART_S)
+    t = e2v5_table('v5_t11_placebo')
+    ui.table(t, columns={'outcome': 'Outcome', 'actual': 'Actual coefficient',
+                         'placebo_mean': 'Placebo mean', 'placebo_sd': 'Placebo SD',
+                         'draws_abs_ge_actual': 'Draws with |coef| ≥ actual', 'draws': 'Draws'},
+             formats={'Actual coefficient': coef3, 'Placebo mean': coef3, 'Placebo SD': num3,
+                      'Draws with |coef| ≥ actual': fmt_int, 'Draws': fmt_int})
+    p = t[t['outcome'] == 'primary DV'].iloc[0]
+    st.caption(f'Each draw gives every security a random quiet date (at least 120 trading days from any '
+               f'breach notification and 30 from any earnings date; seed 499) and re-estimates M4. For '
+               f'the primary outcome {fmt_int(p["draws_abs_ge_actual"])} of {fmt_int(p["draws"])} draws '
+               'are at least as large in absolute value as the actual estimate.')
+    source(f'{V5}/v5_t11_placebo.csv')
 
 
-def rob_se():
-    t = e2_table('t4_se_specifications')
-    t['role'] = t['label'].map(
-        lambda s: 'Comparison only'
-        if s in ('classical OLS', 'HC1', 'HC3') else ROLE[rung_kind(s)])
-    t['label'] = t['label'].map(lambda s: s[0].upper() + s[1:])
-    ui.table(t, columns={'label': 'SE specification', 'role': 'Role', 'coef': 'Coefficient',
-                         'se': 'SE', 'df': 'df', 'p': 'p-value', 'n': 'N',
-                         'clusters': 'Clusters'},
-             formats={'Coefficient': coef3, 'SE': num3, 'df': fmt_int,
-                      'p-value': fmt_p, 'N': fmt_int, 'Clusters': fmt_int})
-    st.caption('None of these rejects at the 5% level. Heteroskedasticity-only SEs (classical, HC1, '
-               'HC3) ignore within-parent correlation and are shown for '
-               'comparison; they understate uncertainty when events cluster within parents.')
-    source(f'{E2}/t4_se_specifications.csv')
+def rob_spec():
+    t = e2v5_table('v5_t15b_spec_curve_permutation')
+    ui.table(t, columns={'statistic': 'Statistic', 'observed': 'Observed', 'perm_p': 'Permutation p',
+                         'null_mean': 'Null mean', 'draws': 'Draws', 'detail': 'Detail'},
+             formats={'Observed': num3, 'Permutation p': fmt_p, 'Null mean': num3, 'Draws': fmt_int})
+    st.caption('144 specifications (pre-window × post-window × benchmark × return type × '
+               'winsorization); registration is permuted across parent filer entities. No permutation '
+               'p is below .05.' if (t['perm_p'] >= 0.05).all() else
+               'At least one permutation p is below .05.')
+    source(f'{V5}/v5_t15b_spec_curve_permutation.csv')
 
 
 def rob_fe():
-    t = e2_table('t8_fixed_effects')
-    t['reading'] = t['p'].map(lambda p: 'HC3 only — not a CV3 finding' if p < 0.05
-                              else 'Not significant')
-    t['label'] = t['label'].map(lambda s: s[0].upper() + s[1:])
-    ui.table(t, columns={'label': 'Fixed effects', 'coef': 'Coefficient', 'se': 'HC3 SE',
-                         'p': 'HC3 p-value', 'n': 'N', 'r2': 'R²', 'reading': 'Reading'},
-             formats={'Coefficient': coef3, 'HC3 SE': num3, 'HC3 p-value': fmt_p, 'N': fmt_int,
-                      'R²': num3})
-    st.caption('Fixed-effect variants are estimated with HC3 SEs (the disqualified rung). A row '
-               'significant only on HC3 is not a finding; with year and industry FE together the '
-               'coefficient is not significant.')
-    source(f'{E2}/t8_fixed_effects.csv')
+    t = e2v5_table('v5_t13_fixed_effects')
+    t['label'] = t['spec'].map(lambda s_: s_[0].upper() + s_[1:])
+    ui.table(t, columns={'label': 'Fixed effects', 'coef': 'Coefficient', 'se_cv3': 'CV3 SE',
+                         'p_cv3': 'CV3 p', 'p_hc3': 'HC3 p (comparison)', 'N': 'N',
+                         'effective_obs': 'Events in mixed strata',
+                         'effective_treated': 'Registrant events in mixed strata'},
+             formats={'Coefficient': coef3, 'CV3 SE': num3, 'CV3 p': fmt_p, 'HC3 p (comparison)': fmt_p,
+                      'N': fmt_int, 'Events in mixed strata': fmt_int,
+                      'Registrant events in mixed strata': fmt_int})
+    st.caption('With fixed effects the coefficient is identified only within strata holding both '
+               'registrant and other events; the last two columns give that effective sample.')
+    source(f'{V5}/v5_t13_fixed_effects.csv')
 
 
 def rob_size():
-    t = e2_table('t5_size_quartiles')
-    t['reading'] = t['p'].map(lambda p: 'HC3 only — not a CV3 finding' if p < 0.05 else
-                              'Not significant')
-    t['label'] = t['label'].map(lambda s: s[0].upper() + s[1:])
+    t = e2v5_table('v5_t12_size_quartiles')
+    ci = e2v5_table('v5_t18c_quartile_ci90').set_index('quartile')
     fig = go.Figure(go.Bar(
-        x=t['label'], y=t['coef'], marker_color=COLORS['comparison'],
-        error_y=dict(type='data', array=1.96 * t['se'], color=COLORS['text'], thickness=1.5),
+        x=t['quartile'], y=t['coef'], marker_color=COLORS['comparison'],
+        error_y=dict(type='data', symmetric=False, array=t['ci3_hi'] - t['coef'],
+                     arrayminus=t['coef'] - t['ci3_lo'], color=COLORS['text'], thickness=1.5),
         hovertemplate='%{x}<br>%{y:+.3f}<extra></extra>'))
     fig.add_hline(y=0, line_color=COLORS['muted'])
-    fig.update_layout(yaxis_title='Form 499 coefficient (daily pp), ± 1.96 HC3 SE', height=360,
+    fig.update_layout(yaxis_title='Registrant coefficient (daily pp), CV3 95% CI', height=360,
                       showlegend=False, margin=dict(l=10, r=20, t=30, b=50))
     ui.chart(fig)
-    ui.table(t, columns={'label': 'Size quartile', 'coef': 'Coefficient', 'se': 'HC3 SE',
-                         'p': 'HC3 p-value', 'n_treated': 'Treated events',
-                         'treated_parent_ciks': 'Treated parents', 'mde80': 'MDE (80% power)',
-                         'reading': 'Reading'},
-             formats={'Coefficient': coef3, 'HC3 SE': num3, 'HC3 p-value': fmt_p, 'N': fmt_int,
-                      'Treated events': fmt_int, 'Treated parents': fmt_int,
-                      'MDE (80% power)': num3})
-    few = t['treated_parent_ciks'] < 5
+    t['ci90_inside'] = t['quartile'].map(lambda q_: 'Yes' if bool(ci.loc[q_, 'inside_sesoi']) else 'No')
+    ui.table(t, columns={'quartile': 'Size quartile (log total assets)', 'N': 'N',
+                         'treated_events': 'Registrant events', 'treated_parents': 'Registrant parents',
+                         'coef': 'Coefficient', 'se_cv3': 'CV3 SE', 'p_cv3': 'CV3 p',
+                         'bh_adj_p_cv3': 'BH-adjusted CV3 p', 'p_hc3': 'HC3 p (comparison)',
+                         'mde80_cv3': 'MDE80', 'ci90_inside': '90% CI inside ± SESOI'},
+             formats={'N': fmt_int, 'Registrant events': fmt_int, 'Registrant parents': fmt_int,
+                      'Coefficient': coef3, 'CV3 SE': num3, 'CV3 p': fmt_p, 'BH-adjusted CV3 p': fmt_p,
+                      'HC3 p (comparison)': fmt_p, 'MDE80': num3})
+    few = t['treated_parents'] < 5
     st.caption(
-        f'{int(few.sum())} of {len(t)} quartiles have fewer than five treated parent CIKs and cannot be '
-        'interpreted on their own. Quartile p-values are HC3 only; signs flip across quartiles, and no '
-        'quartile result is a finding on the governing rung (there is no cluster-robust quartile '
-        'estimate).')
-    source(f'{E2}/t5_size_quartiles.csv')
+        f'{int(few.sum())} of {len(t)} quartiles have fewer than five registrant parents; the smallest '
+        f'quartile rests on {fmt_int(t["treated_events"].iloc[0])} registrant events at '
+        f'{fmt_int(t["treated_parents"].iloc[0])} parent. HC3 p-values ignore clustering and are shown '
+        'only to document over-rejection; no CV3 quartile estimate rejects.')
+    source(f'{V5}/v5_t12_size_quartiles.csv', f'{V5}/v5_t18c_quartile_ci90.csv')
 
 
 def rob_clusters():
-    t = e2_table('t25_cluster_diagnostics')
-    lad = e2_table('t26_inference_ladder')
-    full = lad['coef'].iloc[0]
+    lp = e2v5_table('v5_t14b_leave_one_parent_out')
+    inf = e2v5_table('v5_t14_influence')
+    full = inf['coef'].iloc[0]
     fig = go.Figure(go.Scatter(
-        x=t['size'], y=t['jackknife_coef'], mode='markers', showlegend=False,
-        marker=dict(size=8 + 60 * t['partial_leverage_share'], color=COLORS['navy'], opacity=0.6,
-                    line=dict(color='white', width=1)),
-        hovertemplate='events %{x}<br>coefficient without this parent %{y:+.3f}<extra></extra>'))
+        x=lp['events'], y=lp['coef_without'], mode='markers', showlegend=False,
+        marker=dict(size=10, color=COLORS['navy'], opacity=0.6, line=dict(color='white', width=1)),
+        text=lp['parent'],
+        hovertemplate='%{text}<br>events %{x}<br>coefficient without this parent %{y:+.3f}<extra></extra>'))
     fig.add_hline(y=full, line_dash='dot', line_color=COLORS['navy'],
                   annotation_text=f'full sample {coef3(full)}', annotation_position='top right')
     fig.add_hline(y=0, line_color=COLORS['muted'])
-    fig.update_layout(xaxis_title='Events in the parent cluster',
+    fig.update_layout(xaxis_title='Events at the parent filer entity',
                       yaxis_title='Coefficient with this parent deleted', height=400,
                       margin=dict(l=10, r=20, t=30, b=50))
     ui.chart(fig)
     st.caption(
-        f'{len(t)} parent clusters; leave-one-out coefficients range from '
-        f'{coef3(t["jackknife_coef"].min())} to {coef3(t["jackknife_coef"].max())}, '
-        f'{int((t["jackknife_coef"] < 0).sum())} with a negative sign. The largest cluster holds '
-        f'{int(t["size"].max())} events. Point size = partial-leverage share.')
-    tt = t.copy()
-    tt['cluster'] = tt['cluster'].astype(str)
-    ui.table(tt, columns={'cluster': 'Parent CIK', 'size': 'Events', 'leverage': 'Leverage',
-                          'partial_leverage_share': 'Partial-leverage share',
-                          'jackknife_coef': 'Coefficient without this parent'},
-             formats={'Events': fmt_int, 'Leverage': lambda v: fmt_num(v, 4),
-                      'Partial-leverage share': lambda v: fmt_num(v, 4),
-                      'Coefficient without this parent': coef3},
-             height=320)
-    source(f'{E2}/t25_cluster_diagnostics.csv', f'{E2}/t26_inference_ladder.csv')
+        f'{len(lp)} parent filer entities; leave-one-out coefficients range from '
+        f'{coef3(lp["coef_without"].min())} to {coef3(lp["coef_without"].max())}, '
+        f'{int((lp["coef_without"] < 0).sum())} with a negative sign.')
+    ui.table(inf, columns={'check': 'Check', 'coef': 'Coefficient', 'se_cv3': 'CV3 SE', 'p_cv3': 'CV3 p',
+                           'N': 'N', 'detail': 'Detail'},
+             formats={'Coefficient': coef3, 'CV3 SE': num3, 'CV3 p': fmt_p, 'N': fmt_int})
+    source(f'{V5}/v5_t14b_leave_one_parent_out.csv', f'{V5}/v5_t14_influence.csv')
 
 
-ROB = [('S1 specifications', rob_s1), ('Placebo reassignment', rob_placebo),
-       ('SE specifications', rob_se), ('Fixed effects', rob_fe), ('Size quartiles', rob_size),
-       ('Cluster diagnostics', rob_clusters)]
+ROB = [('Windows and benchmarks', rob_windows), ('Placebo dates', rob_placebo),
+       ('Specification curve', rob_spec), ('Fixed effects', rob_fe), ('Size quartiles', rob_size),
+       ('Influence', rob_clusters)]
 for tab, (_, fn) in zip(st.tabs([n for n, _ in ROB]), ROB):
     with tab:
         guard(fn)

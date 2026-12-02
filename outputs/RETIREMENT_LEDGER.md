@@ -1011,3 +1011,34 @@ Root-level SCM notes such as `SCM_*.md` are untracked working documents, not pip
 - **Table 15:** the four T-Mobile executive departures inside an outcome window, each with its filing date, accession number and Item 5.02 text quoted verbatim, plus the 2019-11-18 succession filing (0001193125-19-294093), marked placebo-window. No classifier context flags are reported; the "health" flag on the Ray and Ewens filings is a known false positive.
 - **Note to Table 5:** the recall audit (`essay3_q2/d3_audit_recall_by_stratum.csv`, `scripts/201`) scored `scripts/195` v2 (commit 6f7be7a, blob ec32364), and that is the classifier the v4 chain uses. `scripts/256` checks this on every run and stops if it fails: the 195 blob matches the v4 constants, the 15 classifier functions in `scripts/220` are identical to 195's by AST, and 201 loads 195.
 - **Pipeline and gate:** `run_all.py` gains the step (68 live steps) and `verify_outputs()` one freshness file. `scripts/210` allowlist: `SCRIPT_HI` 255 -> 256 (entry only), with `scripts/217`'s test bounds following. Logged in `docs/claude/POST_DEFENSE.md`. Manifest re-created last.
+
+---
+
+# 2026-10-06 to 2026-12-02 — POST-DEFENSE CHANGES (CATCH-UP) AND THE RUN_ALL INVENTORY CLOSED
+
+This ledger had no entry after 2026-10-05. The changes since then are recorded here, with their commits; the commits carry the detail.
+
+**Essay 2 v5 replaces the v3-chain Essay 2 estimates (committee changes, Dr. Zeng).**
+- `21cfbbb` (2026-11-07), `16f9611`, `0348961` (2026-11-13): new primary outcome, the SD of market-adjusted abnormal returns (r - vwretd) over [+1,+20] minus [-60,-11] trading days, on the unchanged 333-event sample. Scripts 262-272; outputs in `outputs/essay2_v5/`; constants of record `outputs/essay2_v5/constants_essay2.json`.
+- Before -> after, primary registrant coefficient: +0.2119 (CV3 p .386, raw-return DV) -> +0.1367 (CV3 p .481). No CV3 verdict changed. The announcement test is labelled exploratory (`91c1779`).
+- The v3-chain tables in `outputs/tables/essay2_v2/` stay committed: `t1_final_sample.csv` is the v5 sample and `t26`/`t28` are the targets the v5 ladder is gated on. Their estimates are the earlier specification and are not cited as current.
+- `601359a` .. `9475a07` (2026-11-18): `scripts/274` renders the essay's 19 inline tables, with every note number checked against its source.
+
+**Unrestricted wild bootstrap centring fixed** (`bec3f2d`, 2026-11-22; follow-ups `7bcc88c`, `91c1779`, `4653bea`). `scripts/165:173` centred the unrestricted bootstrap t on beta0, not on the estimate. Only WCU p-values moved; no CV3 verdict changed. Every WCU value quoted before `bec3f2d` is superseded.
+
+**Defense audit** (`ee4399f`, `3cce615`, `3627ddf`, 2026-11-13 to 11-19): `scripts/273`, `275`-`278` and the hand-assembled documents in `outputs/defense_audit/` (each value carries its source). Read-only on results.
+
+**Chair's checks** (`b7c0b13`, 2026-12-02): pre-2023-12-18 M4 robustness (constants `pre20231218_*`; not added to the 45-test program count), the descriptive financial-data flag and [-1,+1] CAR in `v5_event_panel.csv`, and descriptive Table A1 (`scripts/274 --appendix-financial`). The flag reads the same single `information_affected` record per event as the health flag (see the 2026-09-25 row of `docs/claude/POST_DEFENSE.md`).
+
+**run_all.py inventory closed (2026-12-02).**
+- Newly staged: `scripts/274` (emitters before 270, sets 1-9 and Table A1 after it), `scripts/240` (`facts`, `check`), `scripts/275`-`278`. Each was run in place first and left every tracked output byte-identical.
+- `NOT_STAGED` names every other committed script with the reason it is not run, and `verify_script_inventory()` stops the run at step 0 if a committed script is neither live, nor retired, nor named there: 121 committed = 84 live + 4 retired + 33 not staged.
+- `scripts/260` stays unstaged: a re-run is byte-identical except its commit-stamp line, and staging it would rewrite a frozen Essay 1 file on every run.
+- The docstring no longer restates results; the stale 7/28 figures it quoted were removed.
+- `verify_outputs()` gains the new outputs. Manifest re-created last.
+
+**t24 drift prevented.** Two comment lines added to `scripts/262` on 2026-11-19 matched the `scripts/164` A4 scan, so the next run would have grown `t24_a4_deadline_scan.csv` from 15 to 17 rows. They were reworded; the scan again reproduces the committed 15 rows.
+
+**Dashboard.** The Essay 2 page and the Overview read the v5 outputs. The S1/S2 tab (`t37`) and the SE-specification tab (`t4`) are dropped: v5 has no counterpart, and the ladder covers the second. Defense-era Essay 2 values appear only as labelled superseded rows.
+
+**Still on the earlier Essay 2 specification, by design:** `outputs/defense_supplement/deck_exhibits.csv` exhibit `E2_vol_scaling` (`scripts/252`) and `outputs/defense_supplement/e2_delay_ladder.csv` (`scripts/249`, old control; the v5 delay tests are `scripts/271`). Both are defense-era supplements, shown in the dashboard as superseded.

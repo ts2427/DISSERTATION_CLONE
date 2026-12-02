@@ -21,6 +21,6 @@ Both p-values are the two one-sided tests (TOST) on the primary estimate. Read-o
 
 **Code**
 - scripts/263_e2v5_lib.py, `design_resolution()`, lines 364–389: `sesoi_mult = 0.25`, `tost_p_lower`, `tost_p_upper`.
-- Called from scripts/264_e2v5_primary.py, section 6, lines 165–169. `sd_ctrl` there is the SD of `dv` among control events.
+- Called from scripts/264_e2v5_primary.py, section 6, lines 166–170. `sd_ctrl` there is the SD of `dv` among control events.
 
 **Not to be confused with** the CAR-based TOST in the same constants file. That one is set by scripts/272: `tost_car_p_lower` = .084, `tost_car_p_upper` = .509, bound `sesoi_car_ann` = 2.1.

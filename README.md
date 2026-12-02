@@ -30,7 +30,7 @@ Code, data-construction pipeline, and committed outputs for a three-essay disser
 
 - **`defense-final`** (`902a8ea`) — the verified state of every result. A clean clone of this tag runs `run_all.py` to exit 0 (one declared skip, `scripts/170`, which needs a licensed quote file), the freeze gate `scripts/210` passes, and every essay and supplement output reproduces byte for byte. Every file ever committed, including everything later archived or removed, is intact at this tag.
 - **`repo-clean`** (`0184898`) — the same results after the repository cleanup: superseded material moved to `archive/`, nothing in the pipeline changed, verified again from a clean clone.
-- **`main`** — `repo-clean` plus the reviewer guide and a pinned `requirements.txt`. Same pipeline, same outputs. Use `main`'s `requirements.txt` even when checking out `defense-final` (see Setup).
+- **`main`** — `repo-clean` plus the reviewer guide, a pinned `requirements.txt`, and the post-defense committee revisions: the Essay 2 v5 rerun (`scripts/263`-`274`, 2026-11-07), the unrestricted wild bootstrap centring fix (`bec3f2d`, 2026-11-22), the defense audit (`scripts/273`, `275`-`278`) and the chair's checks (`b7c0b13`). Essays 1 and 3 are unchanged from `defense-final`. Every post-defense change is logged in `docs/claude/POST_DEFENSE.md` and `outputs/RETIREMENT_LEDGER.md`. Use `main`'s `requirements.txt` even when checking out `defense-final` (see Setup).
 
 ---
 
@@ -72,9 +72,9 @@ Licensed and bulk inputs (CRSP, Compustat, and other WRDS extracts) beyond the c
 python run_all.py          # full pipeline, all three essays and the defense supplement
 ```
 
-**Expected result:** about 10 minutes on a laptop, exit code 0, and one declared skip. The skip is `scripts/170`, which needs a licensed CRSP quote file that is not redistributed; its committed outputs come from the licensed run (`docs/claude/REPRODUCE_ESSAY2.md`). Any other failed step means the run is not clean.
+**Expected result:** exit code 0 and two declared skips: `scripts/170` and `scripts/268` (Essay 2 v5 spreads), both of which need a licensed CRSP quote file that is not redistributed; their committed outputs come from the licensed run (`docs/claude/REPRODUCE_ESSAY2.md`). Any other failed step means the run is not clean. The `defense-final` pipeline took about 10 minutes on a laptop; `main` adds the Essay 2 v5 and defense-audit steps and takes longer.
 
-`run_all.py` is the authority on stage order, which scripts are current, and which are retired. Read its docstring before running anything. It runs the Essay 1 chain (`scripts/150`-`160`, `247`), the Essay 3 v4 chain (`scripts/212`-`246`, with the freeze gate `210`), the Essay 2 chain (`scripts/163`-`182`) and the defense supplement (`scripts/249`-`253`). Every chain asserts its results against a committed baseline, so a silent change in an estimate fails the run.
+`run_all.py` is the authority on stage order, which scripts are current, and which are retired. Read its docstring before running anything. It runs the Essay 1 chain (`scripts/150`-`160`, `247`), the Essay 3 v4 chain (`scripts/212`-`246`, with the freeze gate `210`), the Essay 2 v3 chain (`scripts/163`-`182`, which builds the frozen 333-event sample), the defense supplement (`scripts/249`-`258`), the Essay 2 v5 chain (`scripts/264`-`274`) and the defense audit (`scripts/273`, `275`-`278`). Every chain asserts its results against a committed baseline, so a silent change in an estimate fails the run. Before step 1 it also checks that every committed script is either a live step or listed, with its reason, in `NOT_STAGED` (library modules, one-time licensed pulls and blind draws, legacy files).
 
 ---
 
@@ -87,7 +87,9 @@ python run_all.py          # full pipeline, all three essays and the defense sup
 - `outputs/ESSAY1_SAMPLE_ATTRITION_LEDGER_V3.md` — sample chain
 
 ### Essay 2 — information asymmetry
-- `outputs/tables/essay2_v2/` — the live tables (inference ladder `t26`, design resolution `t28`, announcement contrast `t50`, test ledger `t53`)
+- `outputs/essay2_v5/constants_essay2.json` — the constants of record (`scripts/270`); the authoritative source for every Essay 2 figure
+- `outputs/essay2_v5/appendix/` — appendix tables (`scripts/269`); `outputs/essay2_v5/inline/` — the essay's Tables 1-19 and descriptive Table A1 (`scripts/274`)
+- `outputs/tables/essay2_v2/` — the frozen sample (`t1_final_sample.csv`) and the earlier specification's tables (`t26`, `t28`, `t50`, `t53`), kept as the v5 chain's gate targets and bridge rows
 - `outputs/ESSAY2_SAMPLE_ATTRITION_LEDGER.md` — sample chain
 - `outputs/ESSAY2_ANNOUNCEMENT_CONTRAST.md` — the announcement-window contrast
 - `outputs/ESSAY2_QUERY4_REPORT.md` through `ESSAY2_QUERY7_REPORT.md` — the analysis record, in order
@@ -157,7 +159,7 @@ Working notes and query documents live in `docs/claude/`.
 streamlit run Dashboard/app.py
 ```
 
-A local Streamlit app that presents the three essays as they stand at `defense-final`: an overview and the data chain, one page per essay, robustness and the defense supplement, and the limitations and audit trail. **It computes nothing and types no results.** Every number is read at run time from a committed output (constants files, appendix and essay tables, the defense supplement), and the file is named under each chart. It reads no raw CRSP or Compustat rows. Rebuilt 2026-10-03; the previous dashboard, with its retired framing and pre-rebuild numbers, is in `archive/Dashboard/`.
+A local Streamlit app that presents the three essays as they stand on `main` (Essay 2 from the v5 chain; Essays 1 and 3 as at `defense-final`): an overview and the data chain, one page per essay, robustness and the defense supplement, and the limitations and audit trail. **It computes nothing and types no results.** Every number is read at run time from a committed output (constants files, appendix and essay tables, the defense supplement), and the file is named under each chart. It reads no raw CRSP or Compustat rows. Rebuilt 2026-10-03; the previous dashboard, with its retired framing and pre-rebuild numbers, is in `archive/Dashboard/`.
 
 ---
 

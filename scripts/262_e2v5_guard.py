@@ -39,13 +39,13 @@ ALLOWED_NEW = re.compile(r'^(outputs/essay2_v5/|outputs/essay2_check/|Data/wrds_
 #  * this guard file itself, whose accepted-change list is edited here (it cannot pin its own hash).
 ACCEPTED_MOD = re.compile(r'^(outputs/defense_audit/|scripts/27[3-8]_[a-z0-9_]+\.py$|scripts/262_e2v5_guard\.py$)')
 ACCEPTED_PIN = {
-    # Tim, 2026-11-19 (approved): line 430 reworded (it called 64.2011 a seven-day rule); pinned to that version only.
+    # Tim, 2026-11-19 (approved): line 430 reworded (it described 64.2011 with a day-count label the rule does not have); pinned to that version only.
     'scripts/260_essay1_chair_tables.py': 'f07d2ce0958ec6dee979b3141ce2d51f2536684dc6701f50f68de5dab7bdcef4',
     # Same rewording in the definition line only: 260 re-run (variable_definitions.csv line 6) and a
     # hand edit of the find-list (line 90). ESSAY1_CHAIR_TABLES.md kept at its committed version.
     'outputs/essay1_chair/variable_definitions.csv': 'c2198d4d5d5c857f9a7e539f2dcb2ba2cae709cb2901948027a5023608cb9fa2',
     'outputs/essay1_chair/ESSAY1_CHAIR_NOTES_AND_FINDLIST.md': 'd74f1c9e398392427a403ec304357d7bc0114b62f6713fa00c80ced5a052cf09',
-    # Tim, 2026-11-19 (approved): '7-Day Rule' -> 47 C.F.R. § 64.2011 at lines 68 and 134, with the matching
+    # Tim, 2026-11-19 (approved): the old day-count rule label -> 47 C.F.R. § 64.2011 at lines 68 and 134, with the matching
     # 210 exception row appended to docs/claude/V3_FREEZE_EXCEPTIONS.md.
     'docs/DATA_QUALITY_DOCUMENTATION.md': '2c8ecbcb1d67ce3807b774fccfd44152dfb6644a08ea7e3827e5c77b66d90ed1',
     'docs/claude/V3_FREEZE_EXCEPTIONS.md': '497d663ed703dd4b3159a6dbf124cfa366dbde833146185702532e61818dacb9',
@@ -72,6 +72,11 @@ ACCEPTED_PIN = {
     # pre-2023-12-18 M4 robustness to constants_parts/269.json (appendix tables byte-identical).
     'scripts/264_e2v5_primary.py': '2fb7d529c383ccf814a23785b058a35538d7dfe76462a49adb9578019efc075c',
     'scripts/269_e2v5_appendix.py': 'e7d3f38245af427f31c024e84ee43c73a1248c8006a9e4c51b774470d56180cc',
+    # 2026-12-02: catch-up ledger entry for the post-defense changes and the run_all inventory (appended only).
+    'outputs/RETIREMENT_LEDGER.md': '227dc507ae8b470e9c6e2fc2c1b5eeec1d91f78d336989553b07ae17757e9d93',
+    # 2026-12-02: the freeze gate's manifest (not an essay result; E13 matches its folder name).
+    # Only the run_all.py and RETIREMENT_LEDGER.md rows moved; 210 PASS.
+    'outputs/rebuild_v4/V3_FREEZE_MANIFEST.csv': 'b1810b942debc4f755ad4c95aa72381f11f49527c5c2156bee6997234c80b29d',
 }
 # Essay 1 / Essay 3 outputs and constants (the closed essays)
 E13 = re.compile(r'(essay1|essay3|ESSAY1|ESSAY3|e1_|e3_|constants_v3|CONSTANTS_BLOCK|'

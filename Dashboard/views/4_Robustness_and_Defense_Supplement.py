@@ -1,9 +1,12 @@
 """
 Robustness and defense supplement.
 
-Charts and tables from outputs/defense_supplement/: the Essay 2 delay inference ladder, the
-Essay 3 randomization inference, the Essay 1 notification-anchored CARs, and the deck exhibits
-(long-format file). Every number is read from those committed files at run time.
+Charts and tables from outputs/defense_supplement/ (the Essay 3 randomization inference, the Essay 1
+notification-anchored CARs, and the deck exhibits) and, for Essay 2, from the v5 chain
+(outputs/essay2_v5/: the delay inference ladder of scripts/271 and the volatility scaling restated from
+constants_essay2.json). The defense-era Essay 2 rows (scripts/249 ladder, scripts/252 E2_vol_scaling)
+are the earlier raw-return specification and are shown only labelled as superseded. Every number is
+read from committed files at run time.
 """
 import re
 import sys
@@ -16,10 +19,19 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ui  # noqa: E402
-from data import guard, source, supp_constants, supp_table  # noqa: E402
+from data import (e2v5_constants, e2v5_table, guard, source, supp_constants,  # noqa: E402
+                  supp_table)
 from ui import COLORS, CONTROL, TREATED, fmt_ci, fmt_int, fmt_num, fmt_p, fmt_pct  # noqa: E402
 
 SUPP = 'outputs/defense_supplement'
+E2_DELAY = 'outputs/essay2_v5/v5_t17_delay.csv'
+SUPERSEDED = 'earlier specification (superseded)'
+
+
+def e2_delay_v5() -> pd.DataFrame:
+    """Essay 2 delay ladders on the v5 volatility control (scripts/271); BRIDGE rows dropped."""
+    d = e2v5_table('v5_t17_delay')
+    return d[d['control'].astype(str).str.startswith('v5')].reset_index(drop=True)
 GOVERN = COLORS['navy']
 COMPARE = COLORS['comparison']
 MUTED = COLORS['muted']
@@ -152,7 +164,7 @@ st.markdown('None of these analyses changes a primary verdict; each tests whethe
 
 
 def findings():
-    dl = supp_table('e2_delay_ladder')
+    dl = e2_delay_v5()
     d = dl[(dl['outcome'] == 'delay (raw days)') & dl['rung'].astype(str).str.startswith('CV3')].iloc[0]
     ri = supp_table('e3_randomization_inference')
     real = ri[~ri['window'].astype(str).str.lower().str.startswith('placebo')]
@@ -160,7 +172,7 @@ def findings():
     h2 = na[(na['section'] == 'D2') & (na['anchor'] == 'notification') & (na['hypothesis'] == 'H2_FCC')]
     h2 = h2.iloc[-1]
     ui.key_findings([
-        f"**Disclosure delay (Essay 2):** Form 499 events differ by "
+        f"**Disclosure delay (Essay 2):** Form 499 registrant events differ by "
         f"{fmt_num(d['coef'], 1, signed=True)} days, CV3 p = **{fmt_p(d['p'])}**; every coding is "
         f"null at every rung of the ladder (smallest p {fmt_p(dl['p'].min())}).",
         f"**Randomization inference (Essay 3):** RI p-values on the CV3 t-statistic range from "
@@ -196,21 +208,29 @@ with st.expander('The inference ladder: HC3, CV1, CV3, wild cluster bootstrap', 
 # ------------------------------------------------------------------ E2 delay ladder
 ui.section('Essay 2 · Disclosure delay across the inference ladder')
 
-RUNG = {'HC3': 'HC3', 'CV1 parent CIK': 'CV1 (parent CIK)', 'CV3 jackknife': 'CV3 jackknife',
-        'WCR restricted Rademacher': 'WCR (Rademacher)', 'WCU unrestricted Rademacher': 'WCU (unrestricted)',
-        'WCR Webb six-point': 'WCR (Webb six-point)'}
+def rung_label(r) -> str:
+    """Short label for a v5 ladder rung name."""
+    r = str(r)
+    for pre, lab in (('OLS', 'OLS (classical)'), ('HC1', 'HC1'), ('HC3', 'HC3'),
+                     ('CV1', 'CV1 (parent filer entity)'), ('CV3', 'CV3 jackknife'),
+                     ('WCR restricted', 'WCR (Rademacher)'), ('WCU', 'WCU (unrestricted)'),
+                     ('WCR Webb', 'WCR (Webb six-point)')):
+        if r.startswith(pre):
+            return lab
+    return r
 
 
 def e2_delay():
-    df = supp_table('e2_delay_ladder').copy()
-    df['Rung'] = df['rung'].map(lambda r: RUNG.get(r, r))
+    df = e2_delay_v5()
+    df['Rung'] = df['rung'].map(rung_label)
     df['Outcome'] = df['outcome'].map(lambda o: str(o)[:1].upper() + str(o)[1:])
     outcomes = list(dict.fromkeys(df['outcome']))
     first = df.iloc[0]
     st.markdown(f"Does Form 499 status predict a longer gap between breach and public notification? "
                 f"Three codings of the delay outcome, each estimated once and re-inferred at every rung. "
-                f"N = {fmt_int(first['N'])} events ({fmt_int(first['n_treated_events'])} treated events, "
-                f"{fmt_int(first['G1'])} treated parent CIKs of {fmt_int(first['G'])} clusters). "
+                f"M4 controls with the v5 pre-window volatility. "
+                f"N = {fmt_int(first['N'])} events ({fmt_int(first['n_treated'])} registrant events, "
+                f"{fmt_int(first['G1'])} registrant parent filer entities of {fmt_int(first['G'])} clusters). "
                 f"**Navy = governing rung (CV3)**; grey = comparison rungs.")
     cols = st.columns(len(outcomes))
     for col, oc in zip(cols, outcomes):
@@ -236,11 +256,18 @@ def e2_delay():
                'appear in the table.')
     show = df.assign(CI=[fmt_ci(lo, hi) for lo, hi in zip(df['ci_lo'], df['ci_hi'])])
     ui.table(show, columns={'Outcome': 'Outcome', 'Rung': 'Rung', 'coef': 'Coefficient', 'se': 'SE',
-                            'CI': '95% CI', 'p': 'p-value', 'mde80_cv3': 'MDE80 (CV3)',
-                            'mean_outcome': 'Outcome mean'},
-             formats={'p-value': fmt_p}, download='e2_delay_ladder.csv',
+                            'CI': '95% CI', 'p': 'p-value', 'mde80_cv3': 'MDE80 (CV3)'},
+             formats={'p-value': fmt_p}, download='e2_delay_ladder_v5.csv',
              height=full_height(show))
-    source(f'{SUPP}/e2_delay_ladder.csv')
+    source(f'{E2_DELAY} (v5 control rows)')
+    with st.expander(f'Defense-supplement ladder (scripts/249) — {SUPERSEDED}'):
+        old = supp_table('e2_delay_ladder')
+        old = old[old['rung'].astype(str).str.startswith('CV3')]
+        ui.table(old, columns={'outcome': 'Outcome', 'coef': 'Coefficient', 'se': 'SE', 'p': 'CV3 p',
+                               'N': 'N'}, formats={'CV3 p': fmt_p, 'N': fmt_int})
+        st.caption('The same delay regressions with the earlier raw-return pre-window SD as the '
+                   'volatility control. Reproduced as the BRIDGE rows of v5_t17_delay.csv.')
+        source(f'{SUPP}/e2_delay_ladder.csv')
 
 
 guard(e2_delay)
@@ -534,12 +561,30 @@ def deck():
 
     # --- E2 scaling
     with tabs[4]:
-        s = exhibit(d, 'E2_vol_scaling')
-        st.markdown(f"The Essay 2 volatility coefficient restated as a share of typical pre-notification "
-                    f"daily volatility, so its size can be judged against the CV3 interval, the minimum "
-                    f"detectable effect, and the smallest effect of interest. {s['sample'].iloc[0]}.")
-        kv_table(s)
-        provenance(s)
+        v = e2v5_constants()
+        pre = float(v['desc_full_pre_sd_mean'])
+        rows = pd.DataFrame([
+            ('Registrant coefficient', v['primary_coef']),
+            ('CV3 95% CI, lower', v['primary_ci95_lo']),
+            ('CV3 95% CI, upper', v['primary_ci95_hi']),
+            ('MDE80 (CV3)', v['dr_mde80_daily']),
+            ('SESOI', v['dr_sesoi_daily']),
+        ], columns=['Item', 'daily'])
+        rows['pct'] = 100 * rows['daily'].astype(float) / pre
+        st.markdown(f"The Essay 2 primary coefficient (v5, M4) restated as a share of mean pre-window "
+                    f"abnormal return volatility ({fmt_num(pre, 3)} daily pp, all {fmt_int(v['primary_N'])} "
+                    "events), so its size can be judged against the CV3 interval, the minimum detectable "
+                    "effect, and the smallest effect of interest.")
+        ui.table(rows, columns={'Item': 'Item', 'daily': 'Daily pp', 'pct': '% of mean pre-window volatility'},
+                 formats={'Daily pp': lambda x: fmt_num(x, 3), '% of mean pre-window volatility':
+                          lambda x: fmt_num(x, 1)})
+        source('outputs/essay2_v5/constants_essay2.json (primary_coef, primary_ci95_*, dr_mde80_daily, '
+               'dr_sesoi_daily, desc_full_pre_sd_mean)')
+        with st.expander(f'Deck exhibit E2_vol_scaling (scripts/252) — {SUPERSEDED}'):
+            s = exhibit(d, 'E2_vol_scaling')
+            st.caption(f"Raw-return specification of the defense deck. {s['sample'].iloc[0]}.")
+            kv_table(s)
+            provenance(s)
 
     # --- E3 MDE
     with tabs[5]:

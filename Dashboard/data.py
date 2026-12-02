@@ -82,9 +82,30 @@ def e1_ledger_md() -> str:
 
 
 # ------------------------------------------------------------------ Essay 2
+# The canonical Essay 2 is the v5 chain (scripts/263-274): outputs/essay2_v5/. The v2 tables
+# under outputs/tables/essay2_v2/ are the earlier (raw-return) specification; pages use them only
+# for the frozen sample file and for rows labelled 'earlier specification (superseded)'.
+E2V5 = 'outputs/essay2_v5'
+
+
 def e2_table(name: str) -> pd.DataFrame:
-    """outputs/tables/essay2_v2/<name>.csv, e.g. 't26_inference_ladder'."""
+    """outputs/tables/essay2_v2/<name>.csv - EARLIER specification (superseded), bridge rows only."""
     return read_csv(f'outputs/tables/essay2_v2/{name}.csv')
+
+
+def e2v5_table(name: str) -> pd.DataFrame:
+    """outputs/essay2_v5/<name>.csv, e.g. 'v5_t03_ladder' (scripts/264-272)."""
+    return read_csv(f'{E2V5}/{name}.csv')
+
+
+def e2v5_appendix(name: str) -> pd.DataFrame:
+    """outputs/essay2_v5/appendix/<name>.csv, e.g. '25D_delay_distribution' (scripts/269)."""
+    return read_csv(f'{E2V5}/appendix/{name}.csv')
+
+
+def e2v5_constants() -> dict:
+    """outputs/essay2_v5/constants_essay2.json values (scripts/270, the constants of record)."""
+    return read_json(f'{E2V5}/constants_essay2.json')['values']
 
 
 def e2_ledger_md() -> str:

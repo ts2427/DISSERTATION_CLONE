@@ -19,7 +19,7 @@ from streamlit.errors import StreamlitAPIException
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import ui  # noqa: E402
-from data import (FRAMING, e1_constants, e1_ledger_md, e2_ledger_md, e2_table,  # noqa: E402
+from data import (FRAMING, e1_constants, e1_ledger_md, e2_ledger_md, e2v5_table,  # noqa: E402
                   e3_constants, guard, source, supp_table)
 from ui import COLORS, CONTROL, TREATED, fmt_ci, fmt_int, fmt_num, fmt_p  # noqa: E402
 
@@ -138,24 +138,24 @@ def card_e1():
 
 
 def card_e2():
-    lad = e2_table('t26_inference_ladder')
-    r = row_starting(lad, 'procedure', 'CV3')
-    dl = supp_table('e2_delay_ladder')
-    d = dl[(dl['outcome'] == 'delay (raw days)') & dl['rung'].astype(str).str.startswith('CV3')].iloc[0]
+    lad = e2v5_table('v5_t03_ladder')
+    r = row_starting(lad, 'rung', 'CV3')
+    dl = e2v5_table('v5_t17_delay')
+    d = dl[(dl['outcome'] == 'delay (raw days)') & dl['control'].astype(str).str.startswith('v5')
+           & dl['rung'].astype(str).str.startswith('CV3')].iloc[0]
     with col2:
         card_title('Essay 2', 'Information environment')
         verdict('Null (CV3)' if float(r['p']) >= ALPHA else 'Significant (CV3)', float(r['p']) >= ALPHA)
-        st.metric('Post-notification volatility, Form 499 vs others',
+        st.metric('Post-notification abnormal return volatility, Form 499 registrant vs other',
                   f"{fmt_num(r['coef'], 3, signed=True)} daily pp")
         st.markdown(f"CV3 95% CI {fmt_ci(r['ci_lo'], r['ci_hi'], 3)} daily pp  \n"
                     f"CV3 p = **{fmt_p(r['p'])}**")
         st.caption(f"Disclosure delay: {fmt_num(d['coef'], 1, signed=True)} days, CV3 p = {fmt_p(d['p'])} "
-                   f"· N = {fmt_int(d['N'])} events · {fmt_int(d['n_treated_events'])} treated events · "
-                   f"{fmt_int(d['G1'])} treated parent CIKs. The announcement-window elevation is an "
-                   'exploratory secondary result on the Essay 2 page.')
+                   f"· N = {fmt_int(d['N'])} events · {fmt_int(d['n_treated'])} registrant events · "
+                   f"{fmt_int(d['G1'])} registrant parent filer entities. The announcement-window "
+                   'elevation is an exploratory secondary result on the Essay 2 page.')
         essay_link('views/2_Essay_2_Information_Environment.py', 'Essay 2 details')
-        source('outputs/tables/essay2_v2/t26_inference_ladder.csv',
-               'outputs/defense_supplement/e2_delay_ladder.csv')
+        source('outputs/essay2_v5/v5_t03_ladder.csv', 'outputs/essay2_v5/v5_t17_delay.csv (v5 control rows)')
 
 
 def card_e3():
@@ -283,7 +283,9 @@ st.markdown(
     '- Every number is **read at run time from a committed pipeline output**; the file is named in '
     'the small "Source:" note under each chart or table. Nothing is typed into the page code, so the '
     'dashboard cannot drift from the essays.\n'
-    '- The verified state of every result is the git tag **`defense-final`**.\n'
+    '- Results are those of the current `main` branch. Essay 2 reports the v5 chain (committee '
+    'changes after the defense; `outputs/essay2_v5/`); defense-era values are preserved at the git tag '
+    '**`defense-final`** and appear here only in rows labelled superseded.\n'
     '- Treated counts always name their level: events, organisations, or parent CIKs.\n'
     '- Essays 2 and 3 are governed by CV3 (cluster jackknife) with the wild cluster bootstrap as '
     'corroboration; HC3 is shown only as a lower bound on the standard error. Essay 1 reports HC3 '
