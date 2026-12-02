@@ -11,7 +11,7 @@ to exist. A step whose licensed input is absent is reported as SKIPPED (declared
 
 Live chains: the v3 rebuild (150-160, 247) and Essay 1; Essay 3 v4 (212-246, 240, 217, 210);
 the Essay 2 v3 chain (163-182: sample and gate targets); the defense supplement (249-258);
-Essay 2 v5 (264-274) and the defense audit (273, 275-278).
+Essay 2 v5 (264-274), the Essay 3 inline tables (279) and the defense audit (273, 275-278).
 
 Author: Timothy D. Spivey
 Dissertation: Data Breach Disclosure Timing and Market Reactions
@@ -591,6 +591,8 @@ def verify_outputs(log_file, run_start=None):
         Path('outputs/defense_audit/final/item1_e1_lotpo.csv'),
         Path('outputs/defense_audit/final/item2_descriptives.csv'),
         Path('outputs/defense_audit/final/item3_sample_period.csv'),
+        Path('outputs/essay3_v4/inline/Essay3_Tables_All.docx'),        # scripts/279
+        Path('outputs/essay3_check/inline_tables_check.md'),            # scripts/279
     ]
 
     # ---- 2. PRESENCE ONLY --------------------------------------------------------
@@ -887,6 +889,7 @@ Log file: {log_path}
                     ('scripts/252_defsup_deck_exhibits.py', 'Deck exhibits: 90% CIs, dollar translation, Essay 2 volatility scaling, Essay 3 MDEs as departures, T-Mobile 2021-08-17 worked example, CAAR -10..+30 (arithmetic on committed outputs; hard asserts)'),
                     ('scripts/256_essay3_appendix_supplement.py', 'Essay 3 appendix supplement, an internal source under its old table numbers 12-15 (randomization inference, CEO counts, director-only counts, T-Mobile filings quoted verbatim) plus the classifier-provenance note to Table 5; reads committed outputs only and does not touch what 245 writes (follows 250, whose output it reads). The appendix of record is written by 257'),
                     ('scripts/257_essay3_appendix_combined.py', 'Essay 3 appendix of record: one combined document (ESSAY3_APPENDIX.md and .docx) assembled from the 245 and 256 outputs, Tables 1-13 in citation order, with TABLE_NUMBER_CROSSWALK.csv mapping old numbers to new; labels, notes and display format only, every cell checked against its source (follows 245 and 256)'),
+                    ('scripts/279_essay3_inline_tables.py', 'Essay 3 inline Results tables (12 tables, Word) from committed outputs only; every cell re-read from its source file:line:col and checked; the build stops on any unsourced cell or unregistered note number (follows 257)'),
                     ('scripts/253_defsup_constants.py', 'Defense-supplement constants block + assertion baseline (constants_defense_supplement.json; asserts against it, writes it only if absent)'),
                 ]
             },

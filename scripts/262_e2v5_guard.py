@@ -28,7 +28,10 @@ ROOTS = ['outputs', 'Data', 'docs', 'scripts']
 # so the snapshot is not re-taken per set. outputs/essay2_v5/ already covers outputs/essay2_v5/inline/.
 SKIP = re.compile(r'^(outputs/essay2_v5/|outputs/essay2_v5/inline/|outputs/essay2_check/|'
                   r'scripts/274_e2v5_inline_tables\.py$)|/__pycache__/|\.pyc$')
+# 2026-12-02: Essay 3 inline Results tables (scripts/279) and their check/audit folder added; the
+# 210 bound moved 278 -> 279 with 217's rows to match, and both are re-pinned below.
 ALLOWED_NEW = re.compile(r'^(outputs/essay2_v5/|outputs/essay2_check/|Data/wrds_e2v5/|outputs/defense_audit/|'
+                         r'outputs/essay3_check/|outputs/essay3_v4/inline/|scripts/279_essay3_inline_tables\.py$|'
                          r'scripts/2(6[2-9]|7[0-9])_e2v5_[a-z0-9_]+\.py$|'
                          r'scripts/27[3-8]_[a-z0-9_]+\.py$)')
 # Accepted changes to snapshot files (Tim, 2026-11-19; snapshot NOT re-taken):
@@ -49,8 +52,8 @@ ACCEPTED_PIN = {
     # 210 exception row appended to docs/claude/V3_FREEZE_EXCEPTIONS.md.
     'docs/DATA_QUALITY_DOCUMENTATION.md': '2c8ecbcb1d67ce3807b774fccfd44152dfb6644a08ea7e3827e5c77b66d90ed1',
     'docs/claude/V3_FREEZE_EXCEPTIONS.md': '497d663ed703dd4b3159a6dbf124cfa366dbde833146185702532e61818dacb9',
-    'scripts/210_verify_v3_frozen.py': '684de6a273827145c31f188bd2b30fda9693adea92174166270bcd6049ab3d14',
-    'scripts/217_v4_offline_tests.py': '42d06e52d4ab09ca225c66daea9b86fd987920b55d079a21568c8bde2115ddce',
+    'scripts/210_verify_v3_frozen.py': '60423e676f3b8507105733a862b07e407cd8bd47e0f34198bd59683239a935c5',
+    'scripts/217_v4_offline_tests.py': '42c8c36cd201fff69e3065cb15d16fcff6262e8e88463619065898c63d78ae25',
     # Tim, 2026-11-22 (approved): unrestricted bootstrap centring fix (165:173) and the WCU values it moves.
     # The 217 pin above now also covers that fix's unit test; the exceptions pin covers its 210 rows.
     # The defense_supplement files are Essay 2 delay results, although E13 matches their folder.
@@ -73,10 +76,10 @@ ACCEPTED_PIN = {
     'scripts/264_e2v5_primary.py': '2fb7d529c383ccf814a23785b058a35538d7dfe76462a49adb9578019efc075c',
     'scripts/269_e2v5_appendix.py': 'e7d3f38245af427f31c024e84ee43c73a1248c8006a9e4c51b774470d56180cc',
     # 2026-12-02: catch-up ledger entry for the post-defense changes and the run_all inventory (appended only).
-    'outputs/RETIREMENT_LEDGER.md': '227dc507ae8b470e9c6e2fc2c1b5eeec1d91f78d336989553b07ae17757e9d93',
+    'outputs/RETIREMENT_LEDGER.md': '89aa48ba391e054ab2d9fccbabb8863be81f5704cbb3110a720a81698cf84867',
     # 2026-12-02: the freeze gate's manifest (not an essay result; E13 matches its folder name).
     # Only the run_all.py and RETIREMENT_LEDGER.md rows moved; 210 PASS.
-    'outputs/rebuild_v4/V3_FREEZE_MANIFEST.csv': 'b1810b942debc4f755ad4c95aa72381f11f49527c5c2156bee6997234c80b29d',
+    'outputs/rebuild_v4/V3_FREEZE_MANIFEST.csv': '350d8b7b20d42275011070f4644c9234ef023e0de4ccabe09940dc02c425175d',
 }
 # Essay 1 / Essay 3 outputs and constants (the closed essays)
 E13 = re.compile(r'(essay1|essay3|ESSAY1|ESSAY3|e1_|e3_|constants_v3|CONSTANTS_BLOCK|'

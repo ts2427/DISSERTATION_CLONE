@@ -228,6 +228,9 @@ V4_DIRS = (
     # Defense audit (2026-11-13, scripts/273): provenance, methods facts and descriptive
     # counts on the frozen samples, written only here; no v3 path is touched.
     "outputs/defense_audit/",
+    # Essay 3 inline Results tables (2026-11-30, committed 2026-12-02; scripts/279): the
+    # cell-by-cell check of the 12 tables and the two read-only audits, written only here.
+    "outputs/essay3_check/",
 )
 V4_DOCS = (
     "docs/claude/REBUILD_V4_QUERY.md",
@@ -280,7 +283,7 @@ V4_DOCS = (
     "outputs/ESSAY3_DRAFTS_PROVENANCE_CHECK.md",
 )
 SCRIPT_RE = re.compile(r"^scripts/(\d+)_[^/]*\.py$")
-SCRIPT_LO, SCRIPT_HI = 210, 278  # 250-253, 255, 258: defense supplement; 254: CRSP loader; 256: Essay 3 appendix supplement; 257: Essay 3 appendix of record; 260-261: Essay 1 chair tables; 262-272: Essay 2 v5; 273: defense audit facts; 274: Essay 2 inline Results tables; 275: defense audit deck graphics (G8); 276-278: defense audit final items
+SCRIPT_LO, SCRIPT_HI = 210, 279  # 250-253, 255, 258: defense supplement; 254: CRSP loader; 256: Essay 3 appendix supplement; 257: Essay 3 appendix of record; 260-261: Essay 1 chair tables; 262-272: Essay 2 v5; 273: defense audit facts; 274: Essay 2 inline Results tables; 275: defense audit deck graphics (G8); 276-278: defense audit final items; 279: Essay 3 inline Results tables
 
 
 def git(*args, binary=False):
