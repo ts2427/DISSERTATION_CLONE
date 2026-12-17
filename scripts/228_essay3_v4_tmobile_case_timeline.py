@@ -196,9 +196,11 @@ for acc, lab in [('0001193125-16-470124', 'King'), ('0001193125-20-093622', 'Leg
     if len(got) == 0:
         log(f"  {lab} ({acc}): {x['status'].iloc[0] if len(x) else 'not in the exhibit log'} — no EX-99 excerpt exists")
         continue
-    t = clf.to_text(Path(got['local_file'].iloc[0]).read_bytes())
+    # local_file is stored with Windows separators; normalise so the path resolves on any OS
+    exf = Path(got['local_file'].iloc[0].replace('\\', '/'))
+    t = clf.to_text(exf.read_bytes())
     sents = [s for s in re.split(r'(?<=[.!?])\s+(?=[A-Z])', t) if re.search(r'Legere|Sievert|Chief Executive|CEO', s)]
-    log(f"  {lab} ({acc}, {Path(got['local_file'].iloc[0]).name}):")
+    log(f"  {lab} ({acc}, {exf.name}):")
     for s in sents[:4]:
         log(f'    "{s[:420]}"')
 
